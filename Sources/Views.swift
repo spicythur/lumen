@@ -61,14 +61,30 @@ enum AccentChoice: String, CaseIterable {
 }
 
 enum NotchTheme: String, CaseIterable {
-    case hitam, kaca
-    var label: String { self == .hitam ? "Hitam" : "Kaca (Liquid Glass)" }
+    case hitam, kaca, retro
+    var label: String {
+        switch self {
+        case .hitam: return "Hitam"
+        case .kaca: return "Kaca (Liquid Glass)"
+        case .retro: return "Retro (piringan hitam)"
+        }
+    }
+    /// Warna kuningan tema retro, dipakai sebagai aksen tetap.
+    static let brass = Color(red: 0.86, green: 0.71, blue: 0.45)
+    static let cream = Color(red: 0.96, green: 0.91, blue: 0.82)
     static var current: NotchTheme {
         NotchTheme(rawValue: UserDefaults.standard.string(forKey: "theme") ?? "") ?? .hitam
     }
 }
 
-var accent: Color { AccentChoice.current.color }
+extension Font {
+    /// Font UI Lumen. Di tema Retro semuanya jadi serif klasik (New York).
+    static func lumen(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
+        .system(size: size, weight: weight, design: NotchTheme.current == .retro ? .serif : design)
+    }
+}
+
+var accent: Color { NotchTheme.current == .retro ? NotchTheme.brass : AccentChoice.current.color }
 
 /// Blur di belakang window (desktop/app di bawahnya ikut kebaca), kayak material sistem.
 struct BehindWindowBlur: NSViewRepresentable {
@@ -107,6 +123,14 @@ struct NotchBackground: View {
                         shape.stroke(LinearGradient(colors: [.clear, .white.opacity(0.10), .white.opacity(0.28)],
                                                     startPoint: .top, endPoint: .bottom), lineWidth: 1)
                     )
+                    .transition(.opacity)
+            } else if theme == .retro && expanded {
+                // Kayu gelap hangat + garis kuningan tipis, bagian atas tetap hitam.
+                shape.fill(LinearGradient(colors: [.black, Color(red: 0.13, green: 0.09, blue: 0.07),
+                                                   Color(red: 0.17, green: 0.12, blue: 0.09)],
+                                          startPoint: .top, endPoint: .bottom))
+                    .overlay(shape.stroke(LinearGradient(colors: [.clear, NotchTheme.brass.opacity(0.35)],
+                                                         startPoint: .top, endPoint: .bottom), lineWidth: 1))
                     .transition(.opacity)
             } else {
                 shape.fill(Color.black).transition(.opacity)
@@ -245,12 +269,15 @@ struct NotchView: View {
                 if vm.expanded {
                     ExpandedView(vm: vm, media: media, battery: battery, camera: camera, calendar: calendar, x: x)
                         .padding(.horizontal, flare + 14)
+                        // Retro: putih jadi krem hangat, nuansa kertas tua.
+                        .colorMultiply(vm.theme == .retro ? NotchTheme.cream : .white)
                         // Isi masuk sendiri-sendiri (StaggerIn); keluarnya cepet duluan sebelum bentuk mengecil.
                         .transition(.asymmetric(insertion: .identity,
                                                 removal: .opacity.animation(.easeIn(duration: 0.08))))
                 } else {
                     CollapsedActivityView(activity: act, media: media, vm: vm)
                         .padding(.horizontal, flare)
+                        .colorMultiply(vm.theme == .retro ? NotchTheme.cream : .white)
                         .transition(.opacity.animation(.easeOut(duration: 0.15).delay(0.1)))
                 }
             }
@@ -274,7 +301,7 @@ struct NotchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .preferredColorScheme(.dark)
         .tint(accent)
-        .id("\(vm.accentChoice.rawValue)-\(vm.accentCustomHex)") // ganti aksen → gambar ulang semua
+        .id("\(vm.accentChoice.rawValue)-\(vm.accentCustomHex)-\(vm.theme.rawValue)") // ganti aksen → gambar ulang semua
     }
 }
 
@@ -311,7 +338,7 @@ struct CollapsedActivityView: View {
                     Text("·").foregroundStyle(.white.opacity(0.3))
                     Text(media.artist).foregroundStyle(.white.opacity(0.55))
                 }
-                .font(.system(size: 12))
+                .font(.lumen(size: 12))
                 .lineLimit(1)
                 .padding(.horizontal, 18)
                 .frame(height: NotchViewModel.peekExtra - 6)
@@ -325,7 +352,7 @@ struct CollapsedActivityView: View {
         case let .charging(level):
             wings(left: AnyView(BounceIcon(name: "bolt.fill", color: .green, size: 13)),
                   right: AnyView(Text("\(level)%")
-                                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                                    .font(.lumen(size: 12, weight: .semibold).monospacedDigit())
                                     .foregroundStyle(Color.green)),
                   width: vm.wing)
 
@@ -338,14 +365,14 @@ struct CollapsedActivityView: View {
             }
 
         case let .timer(text):
-            wings(left: AnyView(Image(systemName: "timer").font(.system(size: 13, weight: .semibold)).foregroundStyle(accent)),
-                  right: AnyView(Text(text).font(.system(size: 12, weight: .semibold).monospacedDigit())
+            wings(left: AnyView(Image(systemName: "timer").font(.lumen(size: 13, weight: .semibold)).foregroundStyle(accent)),
+                  right: AnyView(Text(text).font(.lumen(size: 12, weight: .semibold).monospacedDigit())
                                     .foregroundStyle(.white).contentTransition(.numericText(countsDown: true))),
                   width: vm.hudWing)
 
         case .timerDone:
             wings(left: AnyView(BounceIcon(name: "alarm.fill", color: accent, size: 13)),
-                  right: AnyView(Text("Waktu habis").font(.system(size: 11, weight: .semibold)).foregroundStyle(accent)),
+                  right: AnyView(Text("Waktu habis").font(.lumen(size: 11, weight: .semibold)).foregroundStyle(accent)),
                   width: vm.hudWing)
 
         case let .bluetooth(d, on):
@@ -356,35 +383,39 @@ struct CollapsedActivityView: View {
                       } else {
                           Text(on ? "Nyambung" : "Lepas").foregroundStyle(.white.opacity(on ? 0.85 : 0.45))
                       }
-                  }.font(.system(size: 11, weight: .semibold).monospacedDigit())),
+                  }.font(.lumen(size: 11, weight: .semibold).monospacedDigit())),
                   width: vm.hudWing)
 
         case let .download(count):
             wings(left: AnyView(Image(systemName: "arrow.down.circle.fill")
-                                    .font(.system(size: 14)).foregroundStyle(accent)
+                                    .font(.lumen(size: 14)).foregroundStyle(accent)
                                     .symbolEffect(.pulse, isActive: !Motion.reduce)),
                   right: AnyView(ProgressView().controlSize(.mini).tint(.white)
                                     .overlay(alignment: .topTrailing) {
-                                        if count > 1 { Text("\(count)").font(.system(size: 8, weight: .bold)).offset(x: 8, y: -4) }
+                                        if count > 1 { Text("\(count)").font(.lumen(size: 8, weight: .bold)).offset(x: 8, y: -4) }
                                     }),
                   width: vm.wing)
 
         case .downloadDone:
             wings(left: AnyView(BounceIcon(name: "arrow.down.circle.fill", color: .green, size: 14)),
-                  right: AnyView(Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.green)),
+                  right: AnyView(Image(systemName: "checkmark").font(.lumen(size: 12, weight: .bold)).foregroundStyle(Color.green)),
                   width: vm.hudWing)
 
         case let .lowBattery(level):
             wings(left: AnyView(BounceIcon(name: "battery.25percent", color: .red, size: 14)),
                   right: AnyView(Text("\(level)%")
-                                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                                    .font(.lumen(size: 12, weight: .semibold).monospacedDigit())
                                     .foregroundStyle(Color.red)),
                   width: vm.wing)
         }
     }
 
-    private var art: some View {
-        ArtworkView(image: media.artwork, radius: 5).frame(width: h - 12, height: h - 12)
+    @ViewBuilder private var art: some View {
+        if vm.theme == .retro {
+            VinylView(media: media, label: false).frame(width: h - 10, height: h - 10)
+        } else {
+            ArtworkView(image: media.artwork, radius: 5).frame(width: h - 12, height: h - 12)
+        }
     }
 
     private func wings(left: AnyView, right: AnyView, width: CGFloat) -> some View {
@@ -407,7 +438,7 @@ struct CollapsedActivityView: View {
             else { name = "speaker.wave.3.fill" }
         }
         return Image(systemName: name)
-            .font(.system(size: 13, weight: .medium))
+            .font(.lumen(size: 13, weight: .medium))
             .foregroundStyle(.white.opacity(0.9))
             .contentTransition(.symbolEffect(.replace))
             .frame(width: 24)
@@ -422,7 +453,7 @@ struct BounceIcon: View {
     @State private var trigger = 0
     var body: some View {
         Image(systemName: name)
-            .font(.system(size: size, weight: .semibold))
+            .font(.lumen(size: size, weight: .semibold))
             .foregroundStyle(color)
             .symbolEffect(.bounce, value: trigger)
             .onAppear {
@@ -494,7 +525,7 @@ struct ExpandedView: View {
             HStack(spacing: 2) {
                 if vm.isMini {
                     Text("Lumen mini")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.lumen(size: 11, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.35))
                 } else {
                 TabButton(icon: "house.fill", title: "Home", active: vm.tab == .home, ns: tabNS) { select(.home) }
@@ -512,7 +543,7 @@ struct ExpandedView: View {
                 }
                 Button { SettingsMenu.show(vm: vm) } label: {
                     Image(systemName: "ellipsis")
-                        .font(.system(size: 12, weight: .bold))
+                        .font(.lumen(size: 12, weight: .bold))
                         .foregroundStyle(.white.opacity(0.5))
                         .frame(width: 26, height: 22)
                         .contentShape(Rectangle())
@@ -566,11 +597,11 @@ struct TabButton: View {
         Button(action: action) {
             HStack(spacing: 5) {
                 Image(systemName: icon)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.lumen(size: 11, weight: .semibold))
                 if active {
                     // Tab aktif nyebutin namanya: gak perlu nebak arti ikon.
                     Text(title)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.lumen(size: 11, weight: .semibold))
                         .fixedSize()
                         .transition(.blurFade)
                 }
@@ -615,10 +646,10 @@ struct BatteryView: View {
     var body: some View {
         HStack(spacing: 5) {
             Text("\(level)%")
-                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                .font(.lumen(size: 11, weight: .medium).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.6))
             Image(systemName: symbol)
-                .font(.system(size: 13))
+                .font(.lumen(size: 13))
                 .foregroundStyle(level <= 15 && !charging ? Color.red : .white.opacity(0.75))
         }
         .padding(.trailing, 2)
@@ -678,14 +709,14 @@ struct CalendarWidget: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .center, spacing: 8) {
                     Text(Self.dayNum.string(from: ctx.date))
-                        .font(.system(size: 28, weight: .semibold).monospacedDigit())
+                        .font(.lumen(size: 28, weight: .semibold).monospacedDigit())
                         .foregroundStyle(.white)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(Self.weekday.string(from: ctx.date))
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.lumen(size: 11, weight: .semibold))
                             .foregroundStyle(accent)
                         Text(Self.month.string(from: ctx.date))
-                            .font(.system(size: 11))
+                            .font(.lumen(size: 11))
                             .foregroundStyle(.white.opacity(0.5))
                     }
                     Spacer(minLength: 0)
@@ -696,7 +727,7 @@ struct CalendarWidget: View {
                     if calendar.status == .notDetermined {
                         Button { calendar.requestAccess() } label: {
                             Label("Hubungkan kalender", systemImage: "calendar.badge.plus")
-                                .font(.system(size: 11, weight: .medium))
+                                .font(.lumen(size: 11, weight: .medium))
                                 .foregroundStyle(.white.opacity(0.85))
                                 .padding(.horizontal, 10).padding(.vertical, 6)
                                 .background(Capsule().fill(.white.opacity(0.1)))
@@ -704,13 +735,13 @@ struct CalendarWidget: View {
                         .buttonStyle(.plain)
                     } else {
                         Text("Izin kalender belum dikasih. Buka Pengaturan Sistem → Privasi → Kalender.")
-                            .font(.system(size: 10))
+                            .font(.lumen(size: 10))
                             .foregroundStyle(.white.opacity(0.4))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 } else if calendar.events.isEmpty {
                     Text("Gak ada acara lagi hari ini")
-                        .font(.system(size: 11))
+                        .font(.lumen(size: 11))
                         .foregroundStyle(.white.opacity(0.45))
                 } else {
                     VStack(alignment: .leading, spacing: 6) {
@@ -721,12 +752,12 @@ struct CalendarWidget: View {
                                     .frame(width: 3, height: 24)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(ev.title ?? "Tanpa judul")
-                                        .font(.system(size: 11, weight: .semibold))
+                                        .font(.lumen(size: 11, weight: .semibold))
                                         .foregroundStyle(.white.opacity(0.9))
                                         .lineLimit(1)
                                     Text(ev.isAllDay ? "Seharian"
                                          : "\(Self.hm.string(from: ev.startDate))–\(Self.hm.string(from: ev.endDate))")
-                                        .font(.system(size: 10).monospacedDigit())
+                                        .font(.lumen(size: 10).monospacedDigit())
                                         .foregroundStyle(.white.opacity(0.45))
                                 }
                             }
@@ -756,7 +787,7 @@ struct MirrorWidget: View {
                         .transition(.opacity)
                 } else {
                     Image(systemName: camera.denied ? "video.slash.fill" : "web.camera.fill")
-                        .font(.system(size: 19))
+                        .font(.lumen(size: 19))
                         .foregroundStyle(.white.opacity(0.5))
                 }
             }
@@ -766,7 +797,7 @@ struct MirrorWidget: View {
             .onHover { hover = $0 }
 
             Text(camera.denied ? "Ditolak" : (camera.running ? "Matiin" : "Cermin"))
-                .font(.system(size: 10, weight: .medium))
+                .font(.lumen(size: 10, weight: .medium))
                 .foregroundStyle(.white.opacity(0.4))
         }
     }
@@ -785,7 +816,7 @@ struct ArtworkView: View {
                     .transition(.opacity)
             } else {
                 Image(systemName: "music.note")
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.lumen(size: 14, weight: .medium))
                     .foregroundStyle(.white.opacity(0.3))
             }
         }
@@ -794,26 +825,117 @@ struct ArtworkView: View {
     }
 }
 
+// MARK: - Tema retro: piringan hitam & lengan jarum
+
+/// Piringan berputar 33⅓ rpm. Sudutnya ikut posisi lagu, jadi berhenti pas dijeda
+/// dan lanjut dari titik yang sama.
+struct VinylView: View {
+    @ObservedObject var media: MediaController
+    var label: Bool
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !media.isPlaying || Motion.reduce)) { ctx in
+            let angle = media.currentPosition(at: ctx.date) * 200 // 33⅓ rpm = 200°/detik
+            GeometryReader { g in
+                let d = min(g.size.width, g.size.height)
+                ZStack {
+                    Circle().fill(Color(white: 0.06))
+                    // Alur piringan
+                    ForEach(0..<(label ? 7 : 3), id: \.self) { i in
+                        Circle().stroke(.white.opacity(i % 2 == 0 ? 0.07 : 0.035), lineWidth: 0.6)
+                            .padding(d * (0.06 + CGFloat(i) * (label ? 0.04 : 0.09)))
+                    }
+                    // Label tengah: sampul album, bulat
+                    ZStack {
+                        Circle().fill(NotchTheme.brass)
+                        if let img = media.artwork {
+                            Image(nsImage: img).resizable().aspectRatio(contentMode: .fill)
+                        }
+                    }
+                    .frame(width: d * 0.4, height: d * 0.4)
+                    .clipShape(Circle())
+                    Circle().fill(Color(white: 0.85)).frame(width: d * 0.04, height: d * 0.04) // lubang as
+                }
+                .rotationEffect(.degrees(angle))
+                // Kilau cahaya tetap diam, biar putarannya kerasa.
+                .overlay(
+                    Circle().fill(AngularGradient(colors: [.clear, .white.opacity(0.10), .clear, .clear,
+                                                           .white.opacity(0.07), .clear, .clear],
+                                                  center: .center, angle: .degrees(-30)))
+                )
+                .overlay(Circle().stroke(.white.opacity(0.08), lineWidth: 0.5))
+                .frame(width: d, height: d)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
+}
+
+/// Lengan jarum: turun ke piringan saat lagu jalan, naik ke samping saat dijeda.
+struct Tonearm: View {
+    let down: Bool
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            let pivot = CGPoint(x: w - 7, y: 7)
+            ZStack(alignment: .topLeading) {
+                Path { p in
+                    p.move(to: pivot)
+                    p.addLine(to: CGPoint(x: w - 9, y: h * 0.62))
+                    p.addLine(to: CGPoint(x: w * 0.42, y: h - 9))
+                }
+                .stroke(LinearGradient(colors: [Color(white: 0.9), Color(white: 0.6)],
+                                       startPoint: .top, endPoint: .bottom),
+                        style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                // Kepala jarum
+                RoundedRectangle(cornerRadius: 1.5).fill(NotchTheme.brass)
+                    .frame(width: 9, height: 6)
+                    .rotationEffect(.degrees(35))
+                    .position(x: w * 0.38, y: h - 7)
+                // Poros
+                Circle().fill(Color(white: 0.75)).frame(width: 11, height: 11)
+                    .overlay(Circle().fill(Color(white: 0.35)).frame(width: 4, height: 4))
+                    .position(pivot)
+            }
+            .rotationEffect(.degrees(down ? 0 : -28), anchor: UnitPoint(x: pivot.x / w, y: pivot.y / h))
+            .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
+        }
+        .animation(Motion.reduce ? .easeOut(duration: 0.2) : .spring(response: 0.7, dampingFraction: 0.8), value: down)
+        .allowsHitTesting(false)
+    }
+}
+
 struct NowPlayingView: View {
     @ObservedObject var media: MediaController
     @ObservedObject var lyrics: LyricsModel
     @Binding var showPanel: Bool
+    private var retro: Bool { NotchTheme.current == .retro }
 
     var body: some View {
         HStack(spacing: 14) {
-            ArtworkView(image: media.artwork)
+            Group {
+                if retro {
+                    VinylView(media: media, label: true).overlay(alignment: .topTrailing) {
+                        Tonearm(down: media.isPlaying && media.hasTrack).frame(width: 34, height: 74).offset(x: 12, y: -4)
+                    }
+                } else {
+                    ArtworkView(image: media.artwork)
+                }
+            }
                 .frame(width: 92, height: 92)
                 .opacity(media.hasTrack ? 1 : 0.6)
 
             VStack(alignment: .leading, spacing: 3) {
                 if media.hasTrack {
                     Text(media.title)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .font(.lumen(size: retro ? 15 : 14, weight: .semibold, design: retro ? .serif : .default))
+                        .foregroundStyle(retro ? NotchTheme.cream : .white)
                         .lineLimit(1)
                     Text(media.artist)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.white.opacity(0.5))
+                        .font(.lumen(size: 12, design: retro ? .serif : .default))
+                        .italic(retro)
+                        .foregroundStyle(retro ? NotchTheme.cream.opacity(0.55) : .white.opacity(0.5))
                         .lineLimit(1)
                     if lyrics.state == .synced && !showPanel {
                         LyricLineView(media: media, lyrics: lyrics, size: 12)
@@ -846,12 +968,12 @@ struct NowPlayingView: View {
                 } else {
                     Spacer()
                     Text("Lagi sepi nih")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.lumen(size: 14, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.85))
                     Text(media.browserJSOff
                          ? "Mau lagu dari YouTube? Di Chrome buka View → Developer → Allow JavaScript from Apple Events."
                          : "Putar lagu di Spotify, Music, atau YouTube, nanti muncul di sini.")
-                        .font(.system(size: 12))
+                        .font(.lumen(size: 12))
                         .foregroundStyle(.white.opacity(0.45))
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer()
@@ -903,7 +1025,7 @@ struct ProgressRow: View {
                     Spacer()
                     Text("-" + fmt(media.duration - pos))
                 }
-                .font(.system(size: 10, weight: .medium).monospacedDigit())
+                .font(.lumen(size: 10, weight: .medium).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.38))
             }
         }
@@ -919,7 +1041,7 @@ struct ControlButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: size))
+                .font(.lumen(size: size))
                 .foregroundStyle(.white.opacity(hover ? 1 : 0.85))
                 .frame(width: 36, height: 28)
                 .background(Circle().fill(.white.opacity(hover ? 0.1 : 0)).frame(width: 30, height: 30))
@@ -948,13 +1070,13 @@ struct ClockView: View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             VStack(alignment: .leading, spacing: 2) {
                 Text(Self.time.string(from: ctx.date))
-                    .font(.system(size: 36, weight: .medium).monospacedDigit())
+                    .font(.lumen(size: 36, weight: .medium).monospacedDigit())
                     .foregroundStyle(.white)
                 Text(Self.day.string(from: ctx.date))
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.lumen(size: 12, weight: .semibold))
                     .foregroundStyle(accent)
                 Text(Self.date.string(from: ctx.date))
-                    .font(.system(size: 12))
+                    .font(.lumen(size: 12))
                     .foregroundStyle(.white.opacity(0.5))
             }
         }
@@ -984,13 +1106,13 @@ struct ShelfView: View {
                     .overlay {
                         VStack(spacing: 6) {
                             Image(systemName: "tray.and.arrow.down")
-                                .font(.system(size: 20))
+                                .font(.lumen(size: 20))
                                 .foregroundStyle(vm.dropTargeted ? accent : .white.opacity(0.5))
                             Text("Simpen file sementara")
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(.lumen(size: 13, weight: .semibold))
                                 .foregroundStyle(.white.opacity(0.85))
                             Text("Seret ke sini, nanti seret lagi ke app mana aja.")
-                                .font(.system(size: 11))
+                                .font(.lumen(size: 11))
                                 .foregroundStyle(.white.opacity(0.4))
                         }
                     }
@@ -998,19 +1120,19 @@ struct ShelfView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text("\(vm.files.count) file")
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.lumen(size: 11, weight: .medium))
                             .foregroundStyle(.white.opacity(0.45))
                         Spacer()
                         Button { Zipper.zip(vm.files) { if let z = $0 { vm.add(z) } } } label: {
                             Label("Kompres", systemImage: "archivebox")
                         }
                             .buttonStyle(PressStyle())
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.lumen(size: 11, weight: .medium))
                             .foregroundStyle(.white.opacity(0.6))
                             .padding(.trailing, 8)
                         Button("Bersihin") { withAnimation { vm.files.removeAll() } }
                             .buttonStyle(PressStyle())
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.lumen(size: 11, weight: .medium))
                             .foregroundStyle(.white.opacity(0.6))
                     }
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -1044,14 +1166,14 @@ struct AirDropZone: View {
             .overlay {
                 VStack(spacing: 6) {
                     Image(systemName: "dot.radiowaves.left.and.right")
-                        .font(.system(size: 20, weight: .medium))
+                        .font(.lumen(size: 20, weight: .medium))
                         .foregroundStyle(accent)
                         .symbolEffect(.variableColor.iterative, isActive: targeted)
                     Text("AirDrop")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.lumen(size: 12, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.9))
                     Text(files.isEmpty ? "Seret ke sini buat kirim" : "Ketuk buat kirim isi shelf")
-                        .font(.system(size: 10))
+                        .font(.lumen(size: 10))
                         .foregroundStyle(.white.opacity(0.45))
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 8)
@@ -1089,7 +1211,7 @@ struct FileTile: View {
                 .resizable()
                 .frame(width: 44, height: 44)
             Text(url.lastPathComponent)
-                .font(.system(size: 10))
+                .font(.lumen(size: 10))
                 .foregroundStyle(.white.opacity(0.8))
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
@@ -1102,7 +1224,7 @@ struct FileTile: View {
             if hover {
                 Button(action: onRemove) {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 13))
+                        .font(.lumen(size: 13))
                         .foregroundStyle(.white.opacity(0.7))
                 }
                 .buttonStyle(.plain)
@@ -1210,7 +1332,9 @@ enum SettingsMenu {
                              AccentChoice.sistem.nsColor))
         colors.append(swatch(item("Pilih warna sendiri…", on: vm.accentChoice == .custom) { ColorPicker.open(vm: vm) },
                              AccentChoice.customColor))
-        m.addItem(sub("Warna aksen", colors))
+        let accentMenu = sub(vm.theme == .retro ? "Warna aksen (diatur tema Retro)" : "Warna aksen", colors)
+        accentMenu.isEnabled = vm.theme != .retro
+        m.addItem(accentMenu)
         m.addItem(.separator())
         m.addItem(item("HUD volume & kecerahan", on: vm.showHUD) { vm.showHUD.toggle() })
         m.addItem(item("Intip lagu baru", on: vm.peekTracks) { vm.peekTracks.toggle() })

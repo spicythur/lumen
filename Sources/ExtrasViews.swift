@@ -45,7 +45,7 @@ struct LyricLineView: View {
             let frac = Motion.reduce ? 1 : lyrics.progress(i, at: pos)
             ZStack(alignment: centered ? .center : .leading) {
                 karaokeText(i == nil ? "♪" : lyrics.text(i), frac: frac)
-                    .font(.system(size: size, weight: .semibold))
+                    .font(.lumen(size: size, weight: .semibold))
                     .lineLimit(1)
                     .id(i ?? -1)
                     .transition(.blurFade)
@@ -81,7 +81,7 @@ struct LyricsPanel: View {
                                     .foregroundStyle(.white.opacity(j < cur ? 0.2 : 0.38))
                             }
                         }
-                            .font(.system(size: 15, weight: .bold))
+                            .font(.lumen(size: 15, weight: .bold))
                             .blur(radius: j == cur || Motion.reduce ? 0 : CGFloat(min(d, 3)) * 0.7)
                             .scaleEffect(j == cur ? 1 : 0.96, anchor: .leading)
                             .lineLimit(2)
@@ -105,7 +105,7 @@ struct LyricsPanel: View {
         case .plain:
             ScrollView(showsIndicators: false) {
                 Text(lyrics.plain)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.lumen(size: 13, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.7))
                     .lineSpacing(4)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -114,8 +114,8 @@ struct LyricsPanel: View {
             ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
         default:
             VStack(spacing: 6) {
-                Image(systemName: "quote.bubble").font(.system(size: 18)).foregroundStyle(.white.opacity(0.35))
-                Text("Lirik lagu ini belum ada").font(.system(size: 11)).foregroundStyle(.white.opacity(0.45))
+                Image(systemName: "quote.bubble").font(.lumen(size: 18)).foregroundStyle(.white.opacity(0.35))
+                Text("Lirik lagu ini belum ada").font(.lumen(size: 11)).foregroundStyle(.white.opacity(0.45))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -133,13 +133,13 @@ struct WeatherBadge: View {
                 HStack(spacing: 4) {
                     Image(systemName: weather.symbol)
                         .symbolRenderingMode(.multicolor)
-                        .font(.system(size: 14))
+                        .font(.lumen(size: 14))
                     Text("\(t)°")
-                        .font(.system(size: 15, weight: .semibold).monospacedDigit())
+                        .font(.lumen(size: 15, weight: .semibold).monospacedDigit())
                         .foregroundStyle(.white)
                 }
                 Text(weather.label)
-                    .font(.system(size: 9))
+                    .font(.lumen(size: 9))
                     .foregroundStyle(.white.opacity(0.45))
                     .lineLimit(1)
             }
@@ -148,7 +148,7 @@ struct WeatherBadge: View {
         } else if weather.auth == .notDetermined {
             Button { weather.requestAccess() } label: {
                 Image(systemName: "cloud.sun")
-                    .font(.system(size: 13))
+                    .font(.lumen(size: 13))
                     .foregroundStyle(.white.opacity(0.6))
                     .frame(width: 26, height: 26)
                     .background(Circle().fill(.white.opacity(0.08)))
@@ -178,7 +178,7 @@ struct TimerTab: View {
                     .rotationEffect(.degrees(-90))
                     .animation(.linear(duration: 0.25), value: timer.progress)
                 Text(timer.display)
-                    .font(.system(size: 22, weight: .semibold).monospacedDigit())
+                    .font(.lumen(size: 22, weight: .semibold).monospacedDigit())
                     .foregroundStyle(.white)
                     .contentTransition(.numericText(countsDown: timer.mode == .timer))
                     .animation(Motion.fast, value: timer.display)
@@ -205,7 +205,7 @@ struct TimerTab: View {
                     .opacity(timer.running ? 0.4 : 1)
                 } else {
                     Text("Ketuk mulai buat ngitung waktu.")
-                        .font(.system(size: 11))
+                        .font(.lumen(size: 11))
                         .foregroundStyle(.white.opacity(0.4))
                         .frame(height: 24)
                 }
@@ -214,7 +214,7 @@ struct TimerTab: View {
                     Button(action: timer.startPause) {
                         Label(timer.running ? "Jeda" : (timer.isActive ? "Lanjut" : "Mulai"),
                               systemImage: timer.running ? "pause.fill" : "play.fill")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.lumen(size: 12, weight: .semibold))
                             .foregroundStyle(.black)
                             .padding(.horizontal, 16).frame(height: 30)
                             .background(Capsule().fill(accent))
@@ -225,7 +225,7 @@ struct TimerTab: View {
                     if timer.isActive {
                         Button(action: timer.reset) {
                             Text("Reset")
-                                .font(.system(size: 12, weight: .medium))
+                                .font(.lumen(size: 12, weight: .medium))
                                 .foregroundStyle(.white.opacity(0.8))
                                 .padding(.horizontal, 14).frame(height: 30)
                                 .background(Capsule().fill(.white.opacity(0.1)))
@@ -252,7 +252,7 @@ struct Chip: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 11, weight: active ? .semibold : .medium).monospacedDigit())
+                .font(.lumen(size: 11, weight: active ? .semibold : .medium).monospacedDigit())
                 .foregroundStyle(.white.opacity(active ? 0.95 : 0.55))
                 .padding(.horizontal, subtle ? 8 : 12).frame(height: 24)
                 .background(Capsule().fill(.white.opacity(active ? 0.16 : (hover ? 0.08 : 0.04))))
@@ -269,7 +269,7 @@ struct RoundIcon: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 10, weight: .bold))
+                .font(.lumen(size: 10, weight: .bold))
                 .foregroundStyle(.white.opacity(0.75))
                 .frame(width: 24, height: 24)
                 .background(Circle().fill(.white.opacity(0.08)))
@@ -297,12 +297,12 @@ struct ClipboardTab: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text("\(clip.items.count) item · ilang pas app ditutup")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.lumen(size: 11, weight: .medium))
                         .foregroundStyle(.white.opacity(0.4))
                     Spacer()
                     Button("Hapus semua") { withAnimation(Motion.swap) { clip.clear() } }
                         .buttonStyle(PressStyle())
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.lumen(size: 11, weight: .medium))
                         .foregroundStyle(.white.opacity(0.6))
                 }
                 ScrollView(showsIndicators: false) {
@@ -321,9 +321,9 @@ struct ClipboardTab: View {
 
     private func empty(_ title: String, _ sub: String) -> some View {
         VStack(spacing: 6) {
-            Image(systemName: "doc.on.clipboard").font(.system(size: 20)).foregroundStyle(.white.opacity(0.4))
-            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
-            Text(sub).font(.system(size: 11)).foregroundStyle(.white.opacity(0.4))
+            Image(systemName: "doc.on.clipboard").font(.lumen(size: 20)).foregroundStyle(.white.opacity(0.4))
+            Text(title).font(.lumen(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
+            Text(sub).font(.lumen(size: 11)).foregroundStyle(.white.opacity(0.4))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -340,22 +340,22 @@ struct ClipRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(item.text.replacingOccurrences(of: "\n", with: " "))
-                .font(.system(size: 12))
+                .font(.lumen(size: 12))
                 .foregroundStyle(.white.opacity(0.85))
                 .lineLimit(1)
             Spacer(minLength: 8)
             if copied {
                 Label("Tersalin", systemImage: "checkmark")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.lumen(size: 10, weight: .semibold))
                     .foregroundStyle(Color.green)
                     .transition(.blurFade)
             } else if hover {
                 Button(action: onRemove) {
-                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.5))
+                    Image(systemName: "xmark").font(.lumen(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.5))
                 }
                 .buttonStyle(PressStyle())
             } else {
-                Text(time).font(.system(size: 10)).foregroundStyle(.white.opacity(0.3))
+                Text(time).font(.lumen(size: 10)).foregroundStyle(.white.opacity(0.3))
             }
         }
         .padding(.horizontal, 10).frame(height: 26)
@@ -418,7 +418,7 @@ struct ControlTab: View {
             ControlCard(title: "Bluetooth") {
                 if bt.devices.isEmpty {
                     Text("Belum ada perangkat yang tersambung")
-                        .font(.system(size: 11))
+                        .font(.lumen(size: 11))
                         .foregroundStyle(.white.opacity(0.4))
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
@@ -442,7 +442,7 @@ struct SliderRow: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: icon)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.lumen(size: 11, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.7))
                 .frame(width: 16)
                 .contentTransition(.symbolEffect(.replace))
@@ -466,7 +466,7 @@ struct SliderRow: View {
             .frame(height: 18)
             .animation(Motion.fast, value: active)
             Text("\(Int((value * 100).rounded()))")
-                .font(.system(size: 10, weight: .medium).monospacedDigit())
+                .font(.lumen(size: 10, weight: .medium).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.45))
                 .frame(width: 22, alignment: .trailing)
         }
@@ -485,12 +485,12 @@ struct QuickTile: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Image(systemName: icon)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.lumen(size: 11, weight: .semibold))
                     .foregroundStyle(on ? Color.black : .white.opacity(0.85))
                     .frame(width: 26, height: 26)
                     .background(Circle().fill(on ? accent : .white.opacity(0.1)))
                 Text(title)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.lumen(size: 11, weight: .medium))
                     .foregroundStyle(.white.opacity(0.85))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
@@ -523,18 +523,18 @@ struct DeviceRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: d.icon)
-                .font(.system(size: 12))
+                .font(.lumen(size: 12))
                 .foregroundStyle(.white.opacity(0.8))
                 .frame(width: 18)
             Text(d.name)
-                .font(.system(size: 11, weight: .medium))
+                .font(.lumen(size: 11, weight: .medium))
                 .foregroundStyle(.white.opacity(0.85))
                 .lineLimit(1)
             Spacer(minLength: 4)
             if let b = d.summary {
                 HStack(spacing: 3) {
-                    Text("\(b)%").font(.system(size: 10, weight: .medium).monospacedDigit())
-                    Image(systemName: battSymbol).font(.system(size: 11))
+                    Text("\(b)%").font(.lumen(size: 10, weight: .medium).monospacedDigit())
+                    Image(systemName: battSymbol).font(.lumen(size: 11))
                 }
                 .foregroundStyle(b <= 20 ? Color.red : .white.opacity(0.5))
             }
@@ -549,7 +549,7 @@ struct SectionTitle: View {
     init(_ text: String) { self.text = text }
     var body: some View {
         Text(text)
-            .font(.system(size: 10, weight: .semibold))
+            .font(.lumen(size: 10, weight: .semibold))
             .foregroundStyle(.white.opacity(0.4))
     }
 }
@@ -565,12 +565,12 @@ struct QuickButton: View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: icon)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.lumen(size: 13, weight: .medium))
                     .foregroundStyle(on ? .black : .white.opacity(0.85))
                     .frame(width: 30, height: 30)
                     .background(Circle().fill(on ? accent : .white.opacity(hover ? 0.16 : 0.1)))
                 Text(title)
-                    .font(.system(size: 9, weight: .medium))
+                    .font(.lumen(size: 9, weight: .medium))
                     .foregroundStyle(.white.opacity(0.55))
                     .lineLimit(1)
             }
@@ -640,12 +640,12 @@ struct MiniView: View {
             HStack(spacing: 12) {
                 ArtworkView(image: media.artwork, radius: 10).frame(width: 64, height: 64)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(media.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                    Text(media.title).font(.lumen(size: 13, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
                     if lyrics.state == .synced {
                         LyricLineView(media: media, lyrics: lyrics, size: 11)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     } else {
-                        Text(media.artist).font(.system(size: 11)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+                        Text(media.artist).font(.lumen(size: 11)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
                     }
                     Spacer(minLength: 4)
                     ProgressRow(media: media)
@@ -659,9 +659,9 @@ struct MiniView: View {
             .frame(height: 64)
         } else {
             HStack(spacing: 10) {
-                Image(systemName: "music.note").font(.system(size: 16)).foregroundStyle(.white.opacity(0.35))
+                Image(systemName: "music.note").font(.lumen(size: 16)).foregroundStyle(.white.opacity(0.35))
                 Text("Lagi sepi nih. Puter lagu di Spotify atau Music.")
-                    .font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
+                    .font(.lumen(size: 12)).foregroundStyle(.white.opacity(0.5))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -735,14 +735,14 @@ struct AppsTab: View {
         Group {
             if apps.apps.isEmpty {
                 VStack(spacing: 8) {
-                    Image(systemName: "square.grid.2x2").font(.system(size: 20)).foregroundStyle(.white.opacity(0.4))
+                    Image(systemName: "square.grid.2x2").font(.lumen(size: 20)).foregroundStyle(.white.opacity(0.4))
                     Text("Taruh aplikasi favoritmu di sini")
-                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
+                        .font(.lumen(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
                     Text("Seret aplikasi dari Finder atau Dock, atau")
-                        .font(.system(size: 11)).foregroundStyle(.white.opacity(0.4))
+                        .font(.lumen(size: 11)).foregroundStyle(.white.opacity(0.4))
                     Button { apps.pick() } label: {
                         Label("Pilih aplikasi", systemImage: "plus")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.lumen(size: 11, weight: .semibold))
                             .foregroundStyle(.black)
                             .padding(.horizontal, 12).frame(height: 26)
                             .background(Capsule().fill(accent))
@@ -764,13 +764,13 @@ struct AppsTab: View {
                         Button { apps.pick() } label: {
                             VStack(spacing: 6) {
                                 Image(systemName: "plus")
-                                    .font(.system(size: 14, weight: .semibold))
+                                    .font(.lumen(size: 14, weight: .semibold))
                                     .foregroundStyle(.white.opacity(0.6))
                                     .frame(width: 46, height: 46)
                                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
                                         .strokeBorder(style: StrokeStyle(lineWidth: 1.2, dash: [4, 3]))
                                         .foregroundStyle(.white.opacity(0.25)))
-                                Text("Tambah").font(.system(size: 10)).foregroundStyle(.white.opacity(0.45))
+                                Text("Tambah").font(.lumen(size: 10)).foregroundStyle(.white.opacity(0.45))
                             }
                             .frame(width: 66)
                         }
@@ -811,7 +811,7 @@ struct AppTile: View {
                     .frame(width: 46, height: 46)
                     .scaleEffect(hover && !Motion.reduce ? 1.06 : 1)
                 Text(url.deletingPathExtension().lastPathComponent)
-                    .font(.system(size: 10))
+                    .font(.lumen(size: 10))
                     .foregroundStyle(.white.opacity(0.75))
                     .lineLimit(1)
                 // Titik kecil = aplikasinya lagi jalan (kayak Dock).
