@@ -1,4 +1,4 @@
-// Gambar ikon Lumen 1024×1024: squircle gelap + notch yang memancarkan cahaya.
+// Gambar ikon Lumen 1024×1024: squircle limau, notch hitam, dan cahaya yang memancar ke bawah.
 // Pakai: swift tools/make-icon.swift Assets/icon-1024.png
 import AppKit
 
@@ -11,57 +11,53 @@ NSGraphicsContext.saveGraphicsState()
 NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
 let ctx = NSGraphicsContext.current!.cgContext
 
+let lime = NSColor(srgbRed: 0.769, green: 0.941, blue: 0.255, alpha: 1)   // #C4F041
+let ink = NSColor(srgbRed: 0.11, green: 0.11, blue: 0.10, alpha: 1)       // #1C1C1A
+
 // Area ikon standar macOS (824 di kanvas 1024, sudut ~185).
 let inset: CGFloat = 100
 let body = CGRect(x: inset, y: inset, width: size - inset * 2, height: size - inset * 2)
 let squircle = NSBezierPath(roundedRect: body, xRadius: 185, yRadius: 185)
 
-// Bayangan lembut di bawah ikon
 ctx.saveGState()
-ctx.setShadow(offset: CGSize(width: 0, height: -14), blur: 30, color: NSColor.black.withAlphaComponent(0.35).cgColor)
-NSColor(srgbRed: 0.07, green: 0.08, blue: 0.10, alpha: 1).setFill()
+ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 28, color: NSColor.black.withAlphaComponent(0.28).cgColor)
+lime.setFill()
 squircle.fill()
 ctx.restoreGState()
 
-// Gradasi latar
 squircle.addClip()
-NSGradient(colors: [NSColor(srgbRed: 0.13, green: 0.15, blue: 0.20, alpha: 1),
-                    NSColor(srgbRed: 0.04, green: 0.05, blue: 0.07, alpha: 1)])!
-    .draw(in: body, angle: -90)
+// Kilau lembut dari atas
+NSGradient(colors: [NSColor.white.withAlphaComponent(0.22), NSColor.white.withAlphaComponent(0)])!
+    .draw(in: CGRect(x: body.minX, y: body.midY, width: body.width, height: body.height / 2), angle: -90)
 
-let accent = NSColor(srgbRed: 0.56, green: 0.76, blue: 1.0, alpha: 1)
-
-// Cahaya yang jatuh dari notch
-let glowCenter = CGPoint(x: size / 2, y: body.maxY - 150)
-let glow = NSGradient(colors: [accent.withAlphaComponent(0.55), accent.withAlphaComponent(0.12), accent.withAlphaComponent(0)],
-                      atLocations: [0, 0.45, 1], colorSpace: .sRGB)!
-glow.draw(fromCenter: glowCenter, radius: 0, toCenter: glowCenter, radius: 430, options: [])
-
-// Notch: kapsul hitam nempel di tepi atas, dengan bibir bawah yang bersinar
-let notchW: CGFloat = 400, notchH: CGFloat = 132
-let notch = CGRect(x: size / 2 - notchW / 2, y: body.maxY - notchH, width: notchW, height: notchH + 80)
-let notchPath = NSBezierPath(roundedRect: notch, xRadius: 66, yRadius: 66)
+// Notch yang sedang terbuka: menggantung dari tepi atas, sudut atas melengkung keluar
+let w: CGFloat = 420, h: CGFloat = 440, r: CGFloat = 120, flare: CGFloat = 34
+let top = body.maxY, x0 = size / 2 - w / 2, x1 = size / 2 + w / 2, y0 = top - h
+let shape = NSBezierPath()
+shape.move(to: CGPoint(x: x0 - flare, y: top))
+shape.curve(to: CGPoint(x: x0, y: top - flare), controlPoint1: CGPoint(x: x0 - flare * 0.2, y: top), controlPoint2: CGPoint(x: x0, y: top - flare * 0.2))
+shape.line(to: CGPoint(x: x0, y: y0 + r))
+shape.curve(to: CGPoint(x: x0 + r, y: y0), controlPoint1: CGPoint(x: x0, y: y0 + r * 0.45), controlPoint2: CGPoint(x: x0 + r * 0.45, y: y0))
+shape.line(to: CGPoint(x: x1 - r, y: y0))
+shape.curve(to: CGPoint(x: x1, y: y0 + r), controlPoint1: CGPoint(x: x1 - r * 0.45, y: y0), controlPoint2: CGPoint(x: x1, y: y0 + r * 0.45))
+shape.line(to: CGPoint(x: x1, y: top - flare))
+shape.curve(to: CGPoint(x: x1 + flare, y: top), controlPoint1: CGPoint(x: x1, y: top - flare * 0.2), controlPoint2: CGPoint(x: x1 + flare * 0.2, y: top))
+shape.close()
 ctx.saveGState()
-ctx.setShadow(offset: .zero, blur: 60, color: accent.withAlphaComponent(0.9).cgColor)
-NSColor.black.setFill()
-notchPath.fill()
+ctx.setShadow(offset: CGSize(width: 0, height: -18), blur: 40, color: NSColor.black.withAlphaComponent(0.25).cgColor)
+ink.setFill(); shape.fill()
 ctx.restoreGState()
-NSColor.black.setFill()
-notchPath.fill()
 
-// Garis cahaya tipis di bibir notch
-let lip = NSBezierPath()
-lip.move(to: CGPoint(x: notch.minX + 70, y: notch.minY + 2))
-lip.line(to: CGPoint(x: notch.maxX - 70, y: notch.minY + 2))
-lip.lineWidth = 6
-lip.lineCapStyle = .round
-accent.withAlphaComponent(0.95).setStroke()
-lip.stroke()
-
-// Titik cahaya kecil di dalam notch (kayak lampu kamera)
-let dot = CGRect(x: size / 2 + 110, y: notch.minY + 46, width: 26, height: 26)
-accent.setFill()
-NSBezierPath(ovalIn: dot).fill()
+// Bar equalizer limau di tengah notch
+let bars: [CGFloat] = [100, 200, 150, 240, 120]
+let bw: CGFloat = 40, gap: CGFloat = 26
+let total = CGFloat(bars.count) * bw + CGFloat(bars.count - 1) * gap
+let cy = y0 + h * 0.46
+for (i, bh) in bars.enumerated() {
+    let bx = size / 2 - total / 2 + CGFloat(i) * (bw + gap)
+    lime.setFill()
+    NSBezierPath(roundedRect: CGRect(x: bx, y: cy - bh / 2, width: bw, height: bh), xRadius: bw / 2, yRadius: bw / 2).fill()
+}
 
 NSGraphicsContext.restoreGraphicsState()
 try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: out))
