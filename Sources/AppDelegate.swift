@@ -1,3 +1,4 @@
+import CoreText
 import AppKit
 import SwiftUI
 
@@ -28,6 +29,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let pinned = CommandLine.arguments.contains("--expanded")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let url = Bundle.main.url(forResource: "PixelifySans", withExtension: "ttf") {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil) // font tema Bitmap
+        }
         let root = NotchView(vm: vm, media: media, battery: battery, camera: camera, calendar: calendar, x: extras)
         let host = FirstMouseHostingView(rootView: root)
         host.sizingOptions = []

@@ -27,6 +27,7 @@ for S in 16 32 128 256 512; do
   sips -z $((S*2)) $((S*2)) Assets/icon-1024.png --out "$ICONSET/icon_${S}x${S}@2x.png" >/dev/null
 done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/Lumen.icns"
+cp Assets/fonts/*.ttf "$APP/Contents/Resources/"   # font piksel untuk tema Bitmap (OFL)
 
 # 3) Info.plist
 cat > "$APP/Contents/Info.plist" <<PLIST

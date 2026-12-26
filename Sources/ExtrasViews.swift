@@ -114,7 +114,7 @@ struct LyricsPanel: View {
             ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
         default:
             VStack(spacing: 6) {
-                Image(systemName: "quote.bubble").font(.lumen(size: 18)).foregroundStyle(.white.opacity(0.35))
+                Icon( "quote.bubble").font(.lumen(size: 18)).foregroundStyle(.white.opacity(0.35))
                 Text("Lirik lagu ini belum ada").font(.lumen(size: 11)).foregroundStyle(.white.opacity(0.45))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -131,7 +131,7 @@ struct WeatherBadge: View {
         if weather.authorized, let t = weather.temp {
             VStack(alignment: .trailing, spacing: 1) {
                 HStack(spacing: 4) {
-                    Image(systemName: weather.symbol)
+                    Icon( weather.symbol)
                         .symbolRenderingMode(.multicolor)
                         .font(.lumen(size: 14))
                     Text("\(t)°")
@@ -147,7 +147,7 @@ struct WeatherBadge: View {
                 .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  "))
         } else if weather.auth == .notDetermined {
             Button { weather.requestAccess() } label: {
-                Image(systemName: "cloud.sun")
+                Icon( "cloud.sun")
                     .font(.lumen(size: 13))
                     .foregroundStyle(.white.opacity(0.6))
                     .frame(width: 26, height: 26)
@@ -268,7 +268,7 @@ struct RoundIcon: View {
     let action: () -> Void
     var body: some View {
         Button(action: action) {
-            Image(systemName: icon)
+            Icon( icon)
                 .font(.lumen(size: 10, weight: .bold))
                 .foregroundStyle(.white.opacity(0.75))
                 .frame(width: 24, height: 24)
@@ -321,7 +321,7 @@ struct ClipboardTab: View {
 
     private func empty(_ title: String, _ sub: String) -> some View {
         VStack(spacing: 6) {
-            Image(systemName: "doc.on.clipboard").font(.lumen(size: 20)).foregroundStyle(.white.opacity(0.4))
+            Icon( "doc.on.clipboard").font(.lumen(size: 20)).foregroundStyle(.white.opacity(0.4))
             Text(title).font(.lumen(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
             Text(sub).font(.lumen(size: 11)).foregroundStyle(.white.opacity(0.4))
         }
@@ -351,7 +351,7 @@ struct ClipRow: View {
                     .transition(.blurFade)
             } else if hover {
                 Button(action: onRemove) {
-                    Image(systemName: "xmark").font(.lumen(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.5))
+                    Icon( "xmark").font(.lumen(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.5))
                 }
                 .buttonStyle(PressStyle())
             } else {
@@ -441,7 +441,7 @@ struct SliderRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: icon)
+            Icon( icon)
                 .font(.lumen(size: 11, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.7))
                 .frame(width: 16)
@@ -484,7 +484,7 @@ struct QuickTile: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                Image(systemName: icon)
+                Icon( icon)
                     .font(.lumen(size: 11, weight: .semibold))
                     .foregroundStyle(on ? Color.black : .white.opacity(0.85))
                     .frame(width: 26, height: 26)
@@ -522,7 +522,7 @@ struct DeviceRow: View {
     }
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: d.icon)
+            Icon( d.icon)
                 .font(.lumen(size: 12))
                 .foregroundStyle(.white.opacity(0.8))
                 .frame(width: 18)
@@ -534,7 +534,7 @@ struct DeviceRow: View {
             if let b = d.summary {
                 HStack(spacing: 3) {
                     Text("\(b)%").font(.lumen(size: 10, weight: .medium).monospacedDigit())
-                    Image(systemName: battSymbol).font(.lumen(size: 11))
+                    Icon( battSymbol).font(.lumen(size: 11))
                 }
                 .foregroundStyle(b <= 20 ? Color.red : .white.opacity(0.5))
             }
@@ -564,7 +564,7 @@ struct QuickButton: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 4) {
-                Image(systemName: icon)
+                Icon( icon)
                     .font(.lumen(size: 13, weight: .medium))
                     .foregroundStyle(on ? .black : .white.opacity(0.85))
                     .frame(width: 30, height: 30)
@@ -659,7 +659,7 @@ struct MiniView: View {
             .frame(height: 64)
         } else {
             HStack(spacing: 10) {
-                Image(systemName: "music.note").font(.lumen(size: 16)).foregroundStyle(.white.opacity(0.35))
+                Icon( "music.note").font(.lumen(size: 16)).foregroundStyle(.white.opacity(0.35))
                 Text("Lagi sepi nih. Puter lagu di Spotify atau Music.")
                     .font(.lumen(size: 12)).foregroundStyle(.white.opacity(0.5))
             }
@@ -735,7 +735,7 @@ struct AppsTab: View {
         Group {
             if apps.apps.isEmpty {
                 VStack(spacing: 8) {
-                    Image(systemName: "square.grid.2x2").font(.lumen(size: 20)).foregroundStyle(.white.opacity(0.4))
+                    Icon( "square.grid.2x2").font(.lumen(size: 20)).foregroundStyle(.white.opacity(0.4))
                     Text("Taruh aplikasi favoritmu di sini")
                         .font(.lumen(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
                     Text("Seret aplikasi dari Finder atau Dock, atau")
@@ -763,7 +763,7 @@ struct AppsTab: View {
                     if apps.apps.count < AppShortcuts.maxApps {
                         Button { apps.pick() } label: {
                             VStack(spacing: 6) {
-                                Image(systemName: "plus")
+                                Icon( "plus")
                                     .font(.lumen(size: 14, weight: .semibold))
                                     .foregroundStyle(.white.opacity(0.6))
                                     .frame(width: 46, height: 46)

@@ -61,17 +61,21 @@ enum AccentChoice: String, CaseIterable {
 }
 
 enum NotchTheme: String, CaseIterable {
-    case hitam, kaca, retro
+    case hitam, kaca, retro, bitmap
     var label: String {
         switch self {
         case .hitam: return "Hitam"
         case .kaca: return "Kaca (Liquid Glass)"
         case .retro: return "Retro (piringan hitam)"
+        case .bitmap: return "Bitmap (piksel 8-bit)"
         }
     }
     /// Warna kuningan tema retro, dipakai sebagai aksen tetap.
     static let brass = Color(red: 0.86, green: 0.71, blue: 0.45)
     static let cream = Color(red: 0.96, green: 0.91, blue: 0.82)
+    /// Hijau fosfor layar lama, aksen tetap tema Bitmap.
+    static let phosphor = Color(red: 0.49, green: 1.0, blue: 0.48)
+    static var isBitmap: Bool { current == .bitmap }
     static var current: NotchTheme {
         NotchTheme(rawValue: UserDefaults.standard.string(forKey: "theme") ?? "") ?? .hitam
     }
@@ -80,11 +84,21 @@ enum NotchTheme: String, CaseIterable {
 extension Font {
     /// Font UI Lumen. Di tema Retro semuanya jadi serif klasik (New York).
     static func lumen(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
-        .system(size: size, weight: weight, design: NotchTheme.current == .retro ? .serif : design)
+        switch NotchTheme.current {
+        case .bitmap: return .custom("Pixelify Sans", size: size * 1.12).weight(weight) // font piksel
+        case .retro: return .system(size: size, weight: weight, design: .serif)
+        default: return .system(size: size, weight: weight, design: design)
+        }
     }
 }
 
-var accent: Color { NotchTheme.current == .retro ? NotchTheme.brass : AccentChoice.current.color }
+var accent: Color {
+    switch NotchTheme.current {
+    case .retro: return NotchTheme.brass
+    case .bitmap: return NotchTheme.phosphor
+    default: return AccentChoice.current.color
+    }
+}
 
 /// Blur di belakang window (desktop/app di bawahnya ikut kebaca), kayak material sistem.
 struct BehindWindowBlur: NSViewRepresentable {
@@ -132,8 +146,73 @@ struct NotchBackground: View {
                     .overlay(shape.stroke(LinearGradient(colors: [.clear, NotchTheme.brass.opacity(0.35)],
                                                          startPoint: .top, endPoint: .bottom), lineWidth: 1))
                     .transition(.opacity)
+            } else if theme == .bitmap && expanded {
+                // Layar lama: hitam dengan grid titik piksel dan garis fosfor tipis.
+                shape.fill(Color.black)
+                    .overlay(
+                        Canvas { ctx, size in
+                            let step: CGFloat = 6
+                            var y = notchHeight + 4
+                            while y < size.height {
+                                var x: CGFloat = 0
+                                while x < size.width {
+                                    ctx.fill(Path(CGRect(x: x, y: y, width: 1, height: 1)),
+                                             with: .color(NotchTheme.phosphor.opacity(0.10)))
+                                    x += step
+                                }
+                                y += step
+                            }
+                        }
+                        .clipShape(shape)
+                    )
+                    .overlay(shape.stroke(LinearGradient(colors: [.clear, NotchTheme.phosphor.opacity(0.35)],
+                                                         startPoint: .top, endPoint: .bottom), lineWidth: 1))
+                    .transition(.opacity)
             } else {
                 shape.fill(Color.black).transition(.opacity)
+            }
+        }
+    }
+}
+
+// MARK: - Ikon yang ikut tema
+// Retro: versi garis tipis (tanpa isi), seperti ukiran. Bitmap: ikon dipotong jadi titik-titik piksel.
+
+struct Icon: View {
+    let name: String
+    init(_ name: String) { self.name = name }
+
+    private var outlineName: String {
+        let plain = name.replacingOccurrences(of: ".fill", with: "")
+        return NSImage(systemSymbolName: plain, accessibilityDescription: nil) != nil ? plain : name
+    }
+
+    var body: some View {
+        switch NotchTheme.current {
+        case .retro:
+            Image(systemName: outlineName).fontWeight(.light)
+        case .bitmap:
+            Image(systemName: name).fontWeight(.heavy)
+                .mask(PixelGrid())
+        default:
+            Image(systemName: name)
+        }
+    }
+}
+
+/// Pola kotak kecil berjarak, dipakai sebagai topeng supaya ikon terlihat seperti dot-matrix.
+struct PixelGrid: View {
+    var cell: CGFloat = 2
+    var body: some View {
+        Canvas { ctx, size in
+            var y: CGFloat = 0
+            while y < size.height {
+                var x: CGFloat = 0
+                while x < size.width {
+                    ctx.fill(Path(CGRect(x: x, y: y, width: cell * 0.8, height: cell * 0.8)), with: .color(.black))
+                    x += cell
+                }
+                y += cell
             }
         }
     }
@@ -365,7 +444,7 @@ struct CollapsedActivityView: View {
             }
 
         case let .timer(text):
-            wings(left: AnyView(Image(systemName: "timer").font(.lumen(size: 13, weight: .semibold)).foregroundStyle(accent)),
+            wings(left: AnyView(Icon( "timer").font(.lumen(size: 13, weight: .semibold)).foregroundStyle(accent)),
                   right: AnyView(Text(text).font(.lumen(size: 12, weight: .semibold).monospacedDigit())
                                     .foregroundStyle(.white).contentTransition(.numericText(countsDown: true))),
                   width: vm.hudWing)
@@ -387,7 +466,7 @@ struct CollapsedActivityView: View {
                   width: vm.hudWing)
 
         case let .download(count):
-            wings(left: AnyView(Image(systemName: "arrow.down.circle.fill")
+            wings(left: AnyView(Icon( "arrow.down.circle.fill")
                                     .font(.lumen(size: 14)).foregroundStyle(accent)
                                     .symbolEffect(.pulse, isActive: !Motion.reduce)),
                   right: AnyView(ProgressView().controlSize(.mini).tint(.white)
@@ -398,7 +477,7 @@ struct CollapsedActivityView: View {
 
         case .downloadDone:
             wings(left: AnyView(BounceIcon(name: "arrow.down.circle.fill", color: .green, size: 14)),
-                  right: AnyView(Image(systemName: "checkmark").font(.lumen(size: 12, weight: .bold)).foregroundStyle(Color.green)),
+                  right: AnyView(Icon( "checkmark").font(.lumen(size: 12, weight: .bold)).foregroundStyle(Color.green)),
                   width: vm.hudWing)
 
         case let .lowBattery(level):
@@ -437,7 +516,7 @@ struct CollapsedActivityView: View {
             else if value < 0.66 { name = "speaker.wave.2.fill" }
             else { name = "speaker.wave.3.fill" }
         }
-        return Image(systemName: name)
+        return Icon( name)
             .font(.lumen(size: 13, weight: .medium))
             .foregroundStyle(.white.opacity(0.9))
             .contentTransition(.symbolEffect(.replace))
@@ -452,7 +531,7 @@ struct BounceIcon: View {
     let size: CGFloat
     @State private var trigger = 0
     var body: some View {
-        Image(systemName: name)
+        Icon( name)
             .font(.lumen(size: size, weight: .semibold))
             .foregroundStyle(color)
             .symbolEffect(.bounce, value: trigger)
@@ -492,7 +571,12 @@ struct EqualizerView: View {
             let t: Double = ctx.date.timeIntervalSinceReferenceDate
             HStack(spacing: 2) {
                 ForEach(0..<4, id: \.self) { i in
-                    Capsule().fill(accent).frame(width: 2.5, height: barHeight(i, t))
+                    if NotchTheme.isBitmap {
+                        // Bar bertingkat per 3 px, seperti meter game lama.
+                        Rectangle().fill(accent).frame(width: 3, height: (barHeight(i, t) / 3).rounded() * 3)
+                    } else {
+                        Capsule().fill(accent).frame(width: 2.5, height: barHeight(i, t))
+                    }
                 }
             }
             .frame(height: 14)
@@ -542,7 +626,7 @@ struct ExpandedView: View {
                     BatteryView(level: level, charging: battery.charging)
                 }
                 Button { SettingsMenu.show(vm: vm) } label: {
-                    Image(systemName: "ellipsis")
+                    Icon( "ellipsis")
                         .font(.lumen(size: 12, weight: .bold))
                         .foregroundStyle(.white.opacity(0.5))
                         .frame(width: 26, height: 22)
@@ -596,7 +680,7 @@ struct TabButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 5) {
-                Image(systemName: icon)
+                Icon( icon)
                     .font(.lumen(size: 11, weight: .semibold))
                 if active {
                     // Tab aktif nyebutin namanya: gak perlu nebak arti ikon.
@@ -648,7 +732,7 @@ struct BatteryView: View {
             Text("\(level)%")
                 .font(.lumen(size: 11, weight: .medium).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.6))
-            Image(systemName: symbol)
+            Icon( symbol)
                 .font(.lumen(size: 13))
                 .foregroundStyle(level <= 15 && !charging ? Color.red : .white.opacity(0.75))
         }
@@ -786,7 +870,7 @@ struct MirrorWidget: View {
                         .clipShape(Circle())
                         .transition(.opacity)
                 } else {
-                    Image(systemName: camera.denied ? "video.slash.fill" : "web.camera.fill")
+                    Icon( camera.denied ? "video.slash.fill" : "web.camera.fill")
                         .font(.lumen(size: 19))
                         .foregroundStyle(.white.opacity(0.5))
                 }
@@ -811,17 +895,46 @@ struct ArtworkView: View {
         ZStack {
             RoundedRectangle(cornerRadius: radius, style: .continuous).fill(.white.opacity(0.07))
             if let image {
-                Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+                Group {
+                    if NotchTheme.isBitmap {
+                        // Sampul jadi kotak-kotak piksel: kecilkan dulu, lalu besarkan tanpa penghalusan.
+                        Image(nsImage: Pixelate.image(image, cells: radius < 8 ? 8 : 16))
+                            .resizable().interpolation(.none).aspectRatio(contentMode: .fill)
+                    } else {
+                        Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+                    }
+                }
                     .id(ObjectIdentifier(image))
                     .transition(.opacity)
             } else {
-                Image(systemName: "music.note")
+                Icon( "music.note")
                     .font(.lumen(size: 14, weight: .medium))
                     .foregroundStyle(.white.opacity(0.3))
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: NotchTheme.isBitmap ? 2 : radius, style: .continuous))
         .animation(.easeOut(duration: 0.3), value: image.map(ObjectIdentifier.init))
+    }
+}
+
+/// Versi piksel dari sampul album, disimpan supaya tidak dihitung ulang tiap gambar ulang.
+enum Pixelate {
+    private static var cache: [String: NSImage] = [:]
+
+    static func image(_ src: NSImage, cells: Int) -> NSImage {
+        let key = "\(ObjectIdentifier(src).hashValue)-\(cells)"
+        if let hit = cache[key] { return hit }
+        guard let cg = src.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let ctx = CGContext(data: nil, width: cells, height: cells, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return src }
+        ctx.interpolationQuality = .medium
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: cells, height: cells))
+        guard let small = ctx.makeImage() else { return src }
+        let out = NSImage(cgImage: small, size: NSSize(width: cells, height: cells))
+        if cache.count > 20 { cache.removeAll() }
+        cache[key] = out
+        return out
     }
 }
 
@@ -916,9 +1029,18 @@ struct NowPlayingView: View {
         HStack(spacing: 14) {
             Group {
                 if retro {
-                    VinylView(media: media, label: true).overlay(alignment: .topTrailing) {
+                    VinylView(media: media, label: true)
+                        .contentShape(Circle())
+                        .onTapGesture { media.playPause() } // klik piringan = jeda / putar
+                        .help(media.isPlaying ? "Jeda" : "Putar")
+                        .overlay(alignment: .topTrailing) {
                         Tonearm(down: media.isPlaying && media.hasTrack).frame(width: 34, height: 74).offset(x: 12, y: -4)
                     }
+                } else if NotchTheme.isBitmap {
+                    ArtworkView(image: media.artwork)
+                        .contentShape(Rectangle())
+                        .onTapGesture { media.playPause() } // klik sampul = jeda / putar
+                        .help(media.isPlaying ? "Jeda" : "Putar")
                 } else {
                     ArtworkView(image: media.artwork)
                 }
@@ -1003,8 +1125,13 @@ struct ProgressRow: View {
             VStack(spacing: 4) {
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(.white.opacity(0.12))
-                        Capsule().fill(.white.opacity(0.85)).frame(width: g.size.width * frac)
+                        if NotchTheme.isBitmap {
+                            Rectangle().fill(.white.opacity(0.12))
+                            Rectangle().fill(accent).frame(width: (g.size.width * frac / 4).rounded(.down) * 4)
+                        } else {
+                            Capsule().fill(.white.opacity(0.12))
+                            Capsule().fill(.white.opacity(0.85)).frame(width: g.size.width * frac)
+                        }
                     }
                     .frame(height: hover || scrub != nil ? 6 : 4)
                     .frame(maxHeight: .infinity)
@@ -1040,7 +1167,7 @@ struct ControlButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: icon)
+            Icon( icon)
                 .font(.lumen(size: size))
                 .foregroundStyle(.white.opacity(hover ? 1 : 0.85))
                 .frame(width: 36, height: 28)
@@ -1105,7 +1232,7 @@ struct ShelfView: View {
                         .fill(accent.opacity(vm.dropTargeted ? 0.08 : 0)))
                     .overlay {
                         VStack(spacing: 6) {
-                            Image(systemName: "tray.and.arrow.down")
+                            Icon( "tray.and.arrow.down")
                                 .font(.lumen(size: 20))
                                 .foregroundStyle(vm.dropTargeted ? accent : .white.opacity(0.5))
                             Text("Simpen file sementara")
@@ -1165,7 +1292,7 @@ struct AirDropZone: View {
                     .strokeBorder(accent.opacity(targeted ? 0.9 : 0.25), lineWidth: 1))
             .overlay {
                 VStack(spacing: 6) {
-                    Image(systemName: "dot.radiowaves.left.and.right")
+                    Icon( "dot.radiowaves.left.and.right")
                         .font(.lumen(size: 20, weight: .medium))
                         .foregroundStyle(accent)
                         .symbolEffect(.variableColor.iterative, isActive: targeted)
@@ -1223,7 +1350,7 @@ struct FileTile: View {
         .overlay(alignment: .topTrailing) {
             if hover {
                 Button(action: onRemove) {
-                    Image(systemName: "xmark.circle.fill")
+                    Icon( "xmark.circle.fill")
                         .font(.lumen(size: 13))
                         .foregroundStyle(.white.opacity(0.7))
                 }
@@ -1332,8 +1459,9 @@ enum SettingsMenu {
                              AccentChoice.sistem.nsColor))
         colors.append(swatch(item("Pilih warna sendiri…", on: vm.accentChoice == .custom) { ColorPicker.open(vm: vm) },
                              AccentChoice.customColor))
-        let accentMenu = sub(vm.theme == .retro ? "Warna aksen (diatur tema Retro)" : "Warna aksen", colors)
-        accentMenu.isEnabled = vm.theme != .retro
+        let fixed = vm.theme == .retro || vm.theme == .bitmap
+        let accentMenu = sub(fixed ? "Warna aksen (diatur tema \(vm.theme == .retro ? "Retro" : "Bitmap"))" : "Warna aksen", colors)
+        accentMenu.isEnabled = !fixed
         m.addItem(accentMenu)
         m.addItem(.separator())
         m.addItem(item("HUD volume & kecerahan", on: vm.showHUD) { vm.showHUD.toggle() })
