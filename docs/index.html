@@ -152,7 +152,35 @@
   footer { border-top: 1px solid var(--line); padding: 28px 0; font-size: 13px; color: var(--ink-3); }
   footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 
+  .js .notch, .js .notch .live, .js .notch .panel { transition: none; }
+  .lyric .w { color: rgba(255,255,255,.32); }
+  .lyric .w.on { color: #fff; }
+
+  /* Aktivitas: notch berubah bentuk mengikuti scroll */
+  .acts { display: grid; grid-template-columns: 1fr 1.15fr; gap: 56px; align-items: center; min-height: 520px; }
+  .acts ol { list-style: none; }
+  .acts li { padding: 18px 0 18px 20px; border-left: 2px solid var(--line); opacity: .38; transition: opacity .3s, border-color .3s; }
+  .acts li.on { opacity: 1; border-color: var(--ink); }
+  .acts li h3 { font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
+  .acts li p { font-size: 14.5px; color: var(--ink-2); margin-top: 4px; }
+  .mini { position: relative; height: 360px; border-radius: 22px; overflow: hidden; border: 1px solid var(--line);
+          background: radial-gradient(120% 100% at 80% 0%, #e4ecff 0%, #f1f3f7 45%, #f7f3ef 100%);
+          box-shadow: 0 30px 80px rgba(20,30,50,.10); }
+  .mini .menubar { justify-content: flex-end; }
+  .mnotch { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 190px; height: 30px;
+            background: #000; border-radius: 0 0 14px 14px; color: #fff; overflow: hidden; }
+  .act { position: absolute; inset: 0; opacity: 0; }
+  .act .row { position: absolute; top: 0; left: 0; right: 0; height: 30px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; font-size: 12px; font-weight: 650; }
+  .act svg { width: 15px; height: 15px; }
+  .hudbar { width: 54px; height: 5px; border-radius: 5px; background: rgba(255,255,255,.2); overflow: hidden; }
+  .hudbar i { display: block; height: 100%; width: 60%; background: #fff; border-radius: 5px; }
+  .act .sub { position: absolute; top: 32px; left: 0; right: 0; text-align: center; font-size: 12.5px; font-weight: 600; }
+  .green { color: #4ade80; } .blue { color: var(--accent-soft); }
+
   @media (max-width: 860px) {
+    .acts { grid-template-columns: 1fr; gap: 28px; min-height: 0; }
+    .mini { display: none; }
+    .acts li { opacity: 1; }
     .grid, .steps, .two { grid-template-columns: 1fr; }
     nav .links { display: none; }
     .stage { display: none; }
@@ -180,7 +208,7 @@
 <header class="hero">
   <div class="wrap">
     <span class="eyebrow"><i></i> Gratis &amp; open source · macOS 14+</span>
-    <h1>Notch MacBook-mu,<br><span>akhirnya berguna.</span></h1>
+    <h1 id="headline">Notch MacBook-mu,<br><span>akhirnya berguna.</span></h1>
     <p class="lead">Lumen mengubah notch jadi pusat kecil yang tenang: lagu dan liriknya, kalender, cuaca, timer, tempat menaruh file, dan kontrol sistem. Cukup arahkan kursor ke atas.</p>
     <div class="cta">
       <a class="btn btn-primary" href="https://github.com/spicythur/lumen/releases/latest/download/Lumen.dmg">
@@ -203,11 +231,11 @@
             <div class="np">
               <div class="cover"></div>
               <div style="flex:1; min-width:0">
-                <h4>Golden Hour</h4>
-                <p>Artis Favoritmu</p>
-                <div class="lyric">I can show you <em>everything, yeah</em></div>
-                <div class="bar"><i></i></div>
-                <div class="times"><span>1:42</span><span>-2:19</span></div>
+                <h4>Senja di Jendela</h4>
+                <p>Band Favoritmu</p>
+                <div class="lyric" id="lyric">Lampu kota menyala pelan</div>
+                <div class="bar"><i id="prog"></i></div>
+                <div class="times"><span id="tNow">1:42</span><span id="tLeft">-2:19</span></div>
                 <div class="ctrl">
                   <svg viewBox="0 0 24 24"><path d="M11 6v12l-8.5-6L11 6zm9.5 0v12L12 12l8.5-6z"/></svg>
                   <svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
@@ -253,6 +281,48 @@
         <h3>Bluetooth &amp; baterai</h3><p>Notif saat AirPods tersambung, plus pengingat ngecas dan baterai lemah.</p></div>
       <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor"/></svg></div>
         <h3>Tema &amp; warna</h3><p>Hitam pekat atau kaca (Liquid Glass), 15 warna aksen, ikut warna sistem, atau pilih sendiri.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="aktivitas">
+  <div class="wrap">
+    <div class="acts">
+      <div>
+        <div class="sec-head" style="margin-bottom:24px">
+          <h2>Diam-diam memberi tahu.</h2>
+          <p>Saat notch kecil, Lumen menampilkan hal penting di kiri dan kanannya, lalu menghilang lagi.</p>
+        </div>
+        <ol id="actList">
+          <li class="on"><h3>Volume &amp; kecerahan</h3><p>HUD kecil menggantikan kotak besar di tengah layar.</p></li>
+          <li><h3>Mulai ngecas</h3><p>Petir hijau dan persen baterai, tiga detik saja.</p></li>
+          <li><h3>AirPods tersambung</h3><p>Lengkap dengan sisa baterainya.</p></li>
+          <li><h3>Timer berjalan</h3><p>Hitung mundur tetap kelihatan tanpa membuka apa pun.</p></li>
+          <li><h3>Lirik di bawah notch</h3><p>Baris yang sedang dinyanyikan, terisi kata demi kata.</p></li>
+        </ol>
+      </div>
+      <div class="mini" aria-hidden="true">
+        <div class="menubar"><div><span>Sab 26 Des</span><span>13.24</span></div></div>
+        <p class="hint">Gulir pelan-pelan</p>
+        <div class="mnotch" id="mnotch">
+          <div class="act" data-w="330">
+            <div class="row"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg><span class="hudbar"><i id="hudFill"></i></span></div>
+          </div>
+          <div class="act" data-w="290">
+            <div class="row green"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span id="chg">80%</span></div>
+          </div>
+          <div class="act" data-w="300">
+            <div class="row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/></svg><span class="green">100%</span></div>
+          </div>
+          <div class="act" data-w="320">
+            <div class="row"><svg class="blue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg><span id="tmr" style="font-variant-numeric: tabular-nums">04:59</span></div>
+          </div>
+          <div class="act" data-w="420" data-h="62">
+            <div class="row"><span class="art"></span><span class="eq"><i></i><i></i><i></i><i></i></span></div>
+            <div class="sub lyric" id="lyric2">Semua terasa lebih terang</div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -325,10 +395,152 @@
   </div>
 </footer>
 
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
 <script>
-  // Di layar sentuh (tanpa hover), ketuk notch untuk buka-tutup.
-  const n = document.getElementById('notch');
-  n.addEventListener('click', () => n.classList.toggle('open'));
+(() => {
+  const notch = document.getElementById('notch');
+  const live = notch.querySelector('.live');
+  const panel = notch.querySelector('.panel');
+  const OPEN = { width: 640, height: 200, borderRadius: '0 0 30px 30px' };
+  const PLAY = { width: 270, height: 30, borderRadius: '0 0 14px 14px' };
+  const PILL = { width: 190, height: 30, borderRadius: '0 0 14px 14px' };
+  let isOpen = true;
+
+  // Tanpa GSAP (CDN gagal dimuat): tetap bisa diklik pakai class CSS.
+  if (!window.gsap) {
+    notch.addEventListener('click', () => notch.classList.toggle('open'));
+    return;
+  }
+  document.documentElement.classList.add('js');
+  gsap.registerPlugin(ScrollTrigger);
+
+  const setOpen = (open, dur = .6) => {
+    isOpen = open;
+    const tl = gsap.timeline({ defaults: { ease: 'back.out(1.25)' } });
+    if (open) {
+      tl.to(live, { opacity: 0, duration: .15 })
+        .to(notch, { ...OPEN, duration: dur }, '<')
+        .fromTo(panel, { opacity: 0, y: -8, filter: 'blur(4px)' },
+                       { opacity: 1, y: 0, filter: 'blur(0px)', duration: .35, ease: 'power2.out' }, '-=.35');
+    } else {
+      tl.to(panel, { opacity: 0, duration: .12, ease: 'power1.in' })
+        .to(notch, { ...PLAY, duration: dur * .8, ease: 'power3.out' })
+        .to(live, { opacity: 1, duration: .2 }, '-=.15');
+    }
+    return tl;
+  };
+  notch.addEventListener('click', () => setOpen(!isOpen));
+
+  // Lirik karangan sendiri, karaoke per kata
+  const songs = ['Lampu kota menyala pelan', 'Kita pulang tanpa tergesa', 'Semua terasa lebih terang', 'Di jendela senja menunggu'];
+  const karaoke = (el, lines, perWord = .32) => {
+    const tl = gsap.timeline({ repeat: -1 });
+    lines.forEach(line => {
+      tl.call(() => {
+        el.innerHTML = line.split(' ').map(w => `<span class="w">${w}</span>`).join(' ');
+        gsap.fromTo(el, { opacity: 0, y: 6, filter: 'blur(4px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: .35 });
+        gsap.utils.toArray(el.querySelectorAll('.w')).forEach((w, i) =>
+          gsap.delayedCall(.35 + i * perWord, () => w.classList.add('on')));
+      });
+      tl.to({}, { duration: .35 + line.split(' ').length * perWord + .9 });
+    });
+    return tl;
+  };
+
+  const mm = gsap.matchMedia();
+
+  mm.add('(prefers-reduced-motion: no-preference)', () => {
+    // --- Intro hero ---
+    const h1 = document.getElementById('headline');
+    h1.innerHTML = h1.innerHTML.replace(/(<br>)|([^\s<>]+)(?![^<]*>)/g, (m, br, w) =>
+      br ? br : `<span class="hw" style="display:inline-block">${w}</span>`);
+    gsap.set(notch, PILL); gsap.set([panel, live], { opacity: 0 });
+
+    const intro = gsap.timeline({ defaults: { ease: 'power3.out' } });
+    intro.from('.eyebrow', { y: 14, opacity: 0, duration: .5 })
+         .from('.hw', { y: 34, opacity: 0, filter: 'blur(8px)', duration: .7, stagger: .06 }, '-=.25')
+         .from('.lead', { y: 16, opacity: 0, duration: .6 }, '-=.45')
+         .from('.cta .btn, .meta', { y: 12, opacity: 0, duration: .5, stagger: .08 }, '-=.4')
+         .from('.screen', { y: 60, opacity: 0, scale: .96, duration: 1, ease: 'expo.out' }, '-=.35')
+         // notch "menyala": kapsul → ada lagu → melebar
+         .to(notch, { ...PLAY, duration: .55, ease: 'back.out(1.6)' }, '-=.4')
+         .to(live, { opacity: 1, duration: .25 }, '<.2')
+         .add(() => setOpen(true, .75), '+=.7');
+
+    // progres lagu & waktu jalan terus
+    const prog = { t: 102 };
+    const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    gsap.to(prog, { t: 241, duration: 139, ease: 'none', repeat: -1, onUpdate() {
+      document.getElementById('prog').style.width = (prog.t / 241 * 100) + '%';
+      document.getElementById('tNow').textContent = fmt(prog.t);
+      document.getElementById('tLeft').textContent = '-' + fmt(241 - prog.t);
+    }});
+    const k1 = karaoke(document.getElementById('lyric'), songs);
+
+    // Scroll menjauh → notch mengecil lagi; kembali ke atas → melebar
+    ScrollTrigger.create({
+      trigger: '.stage', start: 'top 20%', end: 'bottom top',
+      onEnter: () => isOpen && setOpen(false),
+      onLeaveBack: () => !isOpen && setOpen(true),
+    });
+    gsap.to('.screen', { yPercent: -6, scale: .985, ease: 'none',
+      scrollTrigger: { trigger: '.stage', start: 'top 40%', end: 'bottom top', scrub: true } });
+
+    // --- Kartu fitur muncul berurutan ---
+    gsap.set('.card, .step, .note', { y: 28, opacity: 0 });
+    ScrollTrigger.batch('.card, .step, .note', {
+      start: 'top 88%',
+      onEnter: els => gsap.to(els, { y: 0, opacity: 1, duration: .7, ease: 'power3.out', stagger: .07, overwrite: true }),
+    });
+    gsap.utils.toArray('.sec-head').forEach(el =>
+      gsap.from(el.children, { y: 22, opacity: 0, duration: .7, stagger: .08, ease: 'power3.out',
+        scrollTrigger: { trigger: el, start: 'top 85%' } }));
+
+    // Ikon di CTA akhir: melayang & bersinar pelan
+    gsap.to('.final img', { y: -8, duration: 2.4, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+    gsap.from('.final img', { scale: .6, opacity: 0, rotate: -12, duration: 1, ease: 'back.out(1.7)',
+      scrollTrigger: { trigger: '.final', start: 'top 75%' } });
+
+    return () => { k1.kill(); };
+  });
+
+  // --- Aktivitas: dipin & di-scrub, hanya di layar lebar ---
+  mm.add('(min-width: 861px) and (prefers-reduced-motion: no-preference)', () => {
+    const m = document.getElementById('mnotch');
+    const acts = gsap.utils.toArray('.act');
+    const items = gsap.utils.toArray('#actList li');
+    const show = i => items.forEach((li, j) => li.classList.toggle('on', j === i));
+    const k2 = karaoke(document.getElementById('lyric2'), songs.slice(1), .28);
+    // Langkah pertama langsung kelihatan sebelum di-scroll
+    gsap.set(m, { width: +acts[0].dataset.w }); gsap.set(acts[0], { opacity: 1 });
+
+    const tl = gsap.timeline({
+      scrollTrigger: { trigger: '#aktivitas', start: 'top top', end: '+=2600', pin: true, scrub: .6,
+        onUpdate: self => show(Math.min(acts.length - 1, Math.floor(self.progress * acts.length * .999))) },
+    });
+    acts.forEach((a, i) => {
+      const w = +a.dataset.w, h = +(a.dataset.h || 30);
+      if (i > 0) {
+        tl.to(m, { width: w, height: h, borderRadius: h > 30 ? '0 0 20px 20px' : '0 0 14px 14px', duration: 1, ease: 'back.out(1.4)' }, i * 2)
+          .to(a, { opacity: 1, duration: .5 }, i * 2 + .3);
+      }
+      if (i === 0) tl.fromTo('#hudFill', { width: '25%' }, { width: '75%', duration: 1.5, ease: 'none' }, .4);
+      if (i === 1) tl.fromTo('#chg', { innerText: 76 }, { innerText: 80, snap: { innerText: 1 }, duration: 1.4,
+        onUpdate() { document.getElementById('chg').textContent = Math.round(this.targets()[0].innerText) + '%'; } }, i * 2 + .3);
+      if (i === 3) { const c = { s: 299 }; tl.to(c, { s: 290, duration: 1.5, ease: 'none',
+        onUpdate: () => { document.getElementById('tmr').textContent = `0${Math.floor(c.s / 60)}:${String(Math.floor(c.s % 60)).padStart(2, '0')}`; } }, i * 2 + .3); }
+      if (i < acts.length - 1) tl.to(a, { opacity: 0, duration: .4 }, i * 2 + 1.7);
+    });
+    return () => { k2.kill(); };
+  });
+
+  // Reduce Motion: tampilkan keadaan akhir tanpa animasi
+  mm.add('(prefers-reduced-motion: reduce)', () => {
+    gsap.set(notch, OPEN); gsap.set(panel, { opacity: 1 }); gsap.set(live, { opacity: 0 });
+    gsap.set('.act:last-child', { opacity: 1 }); gsap.set('#mnotch', { width: 420, height: 62 });
+  });
+})();
 </script>
 </body>
 </html>
