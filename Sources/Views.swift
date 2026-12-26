@@ -750,7 +750,7 @@ struct MirrorWidget: View {
             ZStack {
                 Circle().fill(.white.opacity(hover ? 0.1 : 0.06))
                 if camera.running {
-                    CameraPreview(session: camera.session)
+                    CameraPreview(camera: camera)
                         .scaleEffect(x: -1, y: 1)
                         .clipShape(Circle())
                         .transition(.opacity)

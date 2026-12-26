@@ -176,10 +176,30 @@ final class CalendarModel: ObservableObject {
 
 final class CameraController: ObservableObject {
     let session = AVCaptureSession()
+    /// Satu lapisan pratinjau untuk seumur aplikasi, dipasang ulang ke view yang sedang tampil.
+    let previewLayer: AVCaptureVideoPreviewLayer
     @Published var running = false
     @Published var denied = false
-    private var configured = false
     private let queue = DispatchQueue(label: "lumen.camera")
+    private var observers: [NSObjectProtocol] = []
+
+    init() {
+        previewLayer = AVCaptureVideoPreviewLayer(session: session)
+        previewLayer.videoGravity = .resizeAspectFill
+        let nc = NotificationCenter.default
+        // Kamera bisa berhenti sendiri (dipakai aplikasi lain, dicabut, error). Samakan status tombolnya.
+        for name in [AVCaptureSession.didStopRunningNotification, AVCaptureSession.wasInterruptedNotification] {
+            observers.append(nc.addObserver(forName: name, object: session, queue: .main) { [weak self] _ in
+                guard let self else { return }
+                if !self.session.isRunning { self.running = false }
+            })
+        }
+        observers.append(nc.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: .main) { [weak self] _ in
+            self?.running = false
+        })
+    }
+
+    deinit { observers.forEach(NotificationCenter.default.removeObserver) }
 
     func toggle() { running ? stop() : start() }
 
@@ -188,47 +208,68 @@ final class CameraController: ObservableObject {
             DispatchQueue.main.async {
                 guard ok else { self.denied = true; return }
                 self.denied = false
-                self.running = true
                 self.queue.async {
-                    self.configure()
-                    if !self.session.isRunning { self.session.startRunning() }
+                    let ready = self.configure()
+                    if ready && !self.session.isRunning { self.session.startRunning() }
+                    let on = self.session.isRunning
+                    DispatchQueue.main.async { self.running = on }
                 }
             }
         }
     }
 
     func stop() {
-        guard running else { return }
         running = false
         queue.async { if self.session.isRunning { self.session.stopRunning() } }
     }
 
-    private func configure() {
-        guard !configured,
-              let dev = AVCaptureDevice.default(for: .video),
-              let input = try? AVCaptureDeviceInput(device: dev),
-              session.canAddInput(input) else { return }
+    /// Pasang kamera sebagai input. Diulang kalau input lama hilang (kamera dicabut/berganti).
+    private func configure() -> Bool {
+        let alive = session.inputs.contains { ($0 as? AVCaptureDeviceInput)?.device.isConnected == true }
+        if alive { return true }
         session.beginConfiguration()
+        session.inputs.forEach(session.removeInput)
+        defer { session.commitConfiguration() }
+        guard let dev = AVCaptureDevice.default(for: .video),
+              let input = try? AVCaptureDeviceInput(device: dev),
+              session.canAddInput(input) else { return false }
         session.sessionPreset = .medium
         session.addInput(input)
-        session.commitConfiguration()
-        configured = true
+        return true
     }
 }
 
 struct CameraPreview: NSViewRepresentable {
-    let session: AVCaptureSession
+    let camera: CameraController
 
-    func makeNSView(context: Context) -> NSView {
-        let v = NSView()
-        let layer = AVCaptureVideoPreviewLayer(session: session)
-        layer.videoGravity = .resizeAspectFill
-        v.layer = layer
+    final class Host: NSView {
+        var preview: AVCaptureVideoPreviewLayer?
+        override func layout() {
+            super.layout()
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            preview?.frame = bounds
+            CATransaction.commit()
+        }
+    }
+
+    func makeNSView(context: Context) -> Host {
+        let v = Host()
         v.wantsLayer = true
+        attach(to: v)
         return v
     }
 
-    func updateNSView(_ nsView: NSView, context: Context) {}
+    func updateNSView(_ v: Host, context: Context) {
+        if camera.previewLayer.superlayer !== v.layer { attach(to: v) }
+    }
+
+    private func attach(to v: Host) {
+        let l = camera.previewLayer
+        l.removeFromSuperlayer()
+        l.frame = v.bounds
+        v.layer?.addSublayer(l)
+        v.preview = l
+    }
 }
 
 // MARK: - AirDrop
