@@ -93,7 +93,7 @@
   .fin p { color: rgba(255,255,255,.6); font-size: 18px; margin: 22px auto 32px; max-width: 480px; }
   .fin .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
   .fin .btn-line { border-color: rgba(255,255,255,.4); color: #fff; }
-  .fin .foot { position: absolute; bottom: 26px; left: 28px; right: 28px; display: flex; justify-content: space-between; gap: 12px; font: 12px var(--mono); color: rgba(255,255,255,.45); letter-spacing: .04em; text-transform: uppercase; }
+  .fin .foot { position: absolute; bottom: 26px; left: 28px; right: 28px; display: flex; justify-content: flex-end; gap: 28px; font: 12px var(--mono); color: rgba(255,255,255,.45); letter-spacing: .04em; text-transform: uppercase; }
   .fin .foot a { text-decoration: none; }
 
   /* ===== HALAMAN ===== */
@@ -148,12 +148,24 @@
   .rail a { width: 22px; height: 7px; border-radius: 0 0 5px 5px; background: var(--line); display: block; transition: width .3s, background .3s; }
   .rail a.on { width: 34px; background: var(--ink); }
 
+
+  /* Tombol lagu */
+  .snd { position: fixed; left: 24px; bottom: 24px; z-index: 55; display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 18px 0 14px; border-radius: 999px;
+         border: 1.5px solid var(--ink); background: #fff; color: var(--ink); font: 600 14px var(--sans); cursor: pointer; transition: transform .2s cubic-bezier(.3,1.6,.5,1), opacity .4s; }
+  .snd:hover { transform: translateY(-2px); }
+  .snd .ic { width: 22px; height: 22px; border-radius: 50%; background: var(--ink); display: grid; place-items: center; }
+  .snd .ic svg { width: 10px; height: 10px; fill: var(--accent); }
+  .snd[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .snd[aria-pressed="true"] .ic { background: var(--accent); } .snd[aria-pressed="true"] .ic svg { fill: var(--ink); }
+  .guide.live .eq i { animation: none; transition: height .08s; }
+
   @media (max-width: 860px) {
     .corner.r, .rail, .lookup { display: none; }
     .corner { padding: 0 16px; height: 58px; } .logo span { display: none; }
     .step { grid-template-columns: 1fr; gap: 6px; } .step .n { font-size: 44px; }
     .grid3, .two { grid-template-columns: 1fr; }
     .sec { padding: 190px 0 80px; }
+    .snd { left: 16px; bottom: 16px; }
     .cal { gap: 12px; } .cal b { font-size: 36px; } .ev span { display: none; }
   }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -224,8 +236,10 @@
 
 <div class="lookup hand" aria-hidden="true">
   <svg viewBox="0 0 46 40" fill="none" stroke="#1c1c1a" stroke-width="2.4" stroke-linecap="round"><path d="M42 34C26 36 10 26 6 6"/><path d="M1 13 6 4l9 4"/></svg>
-  <span>perhatikan notch ini</span>
+  <span>ketuk notch-nya, ada lagu</span>
 </div>
+
+<button class="snd" id="snd" aria-pressed="false"><span class="ic"><svg viewBox="0 0 10 10" id="sndIc"><path d="M2 1l7 4-7 4z"/></svg></span><span id="sndTx">Putar lagu</span></button>
 
 <nav class="rail" id="rail" aria-label="Bagian halaman"></nav>
 
@@ -523,6 +537,80 @@
       gsap.set('.fin h2, .fin p, .fin .row', { y: (1 - p) * 50 });
       gsap.set(corners, { opacity: 1 - gsap.utils.clamp(0, 1, p * 2.5) });
     } });
+
+
+  // ===== Lagu lo-fi buatan sendiri (Web Audio, tanpa file) =====
+  const song = (() => {
+    let ctx, master, an, data, timer, next = 0, step = 0, on = false, noise;
+    const BPM = 78, S = 60 / BPM / 4, mtof = m => 440 * 2 ** ((m - 69) / 12);
+    const CH = [[53,57,60,64],[52,55,59,62],[50,53,57,60],[48,52,55,59]], BASS = [41,40,38,36];
+    const MEL = [[[0,69,3],[3,72,3],[6,76,4],[10,74,2],[12,72,4]], [[2,71,2],[4,74,4],[8,71,2],[10,67,6]],
+                 [[0,69,3],[3,72,3],[6,74,2],[8,77,4],[12,76,4]], [[0,76,2],[2,74,2],[4,72,6],[12,71,2],[14,67,2]]];
+    const init = () => {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3;
+      master = ctx.createGain(); master.gain.value = 0;
+      const tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 5200;
+      master.connect(tone).connect(comp).connect(ctx.destination);
+      an = ctx.createAnalyser(); an.fftSize = 64; an.smoothingTimeConstant = .7; comp.connect(an); data = new Uint8Array(an.frequencyBinCount);
+      noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      // Echo untuk melodi
+      song.echo = ctx.createDelay(); song.echo.delayTime.value = S * 3; const fb = ctx.createGain(); fb.gain.value = .32;
+      const eg = ctx.createGain(); eg.gain.value = .35; song.echo.connect(fb).connect(song.echo); song.echo.connect(eg).connect(master);
+      // Desis piringan hitam
+      const cr = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), c = cr.getChannelData(0);
+      for (let i = 0; i < c.length; i++) c[i] = Math.random() < .0006 ? (Math.random() * 2 - 1) * .8 : (Math.random() * 2 - 1) * .012;
+      const crs = ctx.createBufferSource(); crs.buffer = cr; crs.loop = true; const cg = ctx.createGain(); cg.gain.value = .5; crs.connect(cg).connect(master); crs.start();
+    };
+    const env = (g, t, a, peak, dec) => { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + dec); };
+    const voice = (type, f, t, a, peak, dec, cut, dest = master, det = 0) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(), fl = ctx.createBiquadFilter();
+      o.type = type; o.frequency.value = f; o.detune.value = det; fl.type = 'lowpass'; fl.frequency.value = cut;
+      o.connect(fl).connect(g).connect(dest); env(g, t, a, peak, dec); o.start(t); o.stop(t + a + dec + .05); return g;
+    };
+    const hit = (t, type, f, peak, dec) => {
+      const n = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
+      n.buffer = noise; fl.type = type; fl.frequency.value = f; n.connect(fl).connect(g).connect(master); env(g, t, .002, peak, dec); n.start(t, Math.random() * .5); n.stop(t + dec + .05);
+    };
+    const kick = t => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + .14);
+      o.connect(g).connect(master); env(g, t, .003, .8, .32); o.start(t); o.stop(t + .4); };
+    const play = (st, t) => {
+      const bar = Math.floor(st / 16) % 4, s16 = st % 16;
+      const tt = t + (s16 % 2 ? S * .16 : 0); // swing
+      if (s16 === 0) CH[bar].forEach(m => { voice('triangle', mtof(m), t, .35, .045, S * 15, 1100, master, -6); voice('sine', mtof(m + 12), t, .4, .02, S * 14, 1800, master, 7); });
+      if ([0, 6, 10].includes(s16)) CH[bar].forEach(m => voice('sine', mtof(m + 12), tt, .005, .035, .6, 2400));
+      if (s16 === 0 || s16 === 10) voice('sine', mtof(BASS[bar]), tt, .01, .32, S * 5, 400);
+      if (s16 === 0 || s16 === 7 || s16 === 10) kick(tt);
+      if (s16 === 4 || s16 === 12) { hit(tt, 'bandpass', 1700, .22, .16); voice('triangle', 190, tt, .002, .08, .08, 900); }
+      if (s16 % 2 === 0) hit(tt, 'highpass', 7500, s16 % 4 ? .035 : .06, .04);
+      MEL[bar].forEach(([at, m, len]) => { if (at === s16) { const g = voice('triangle', mtof(m), tt, .01, .09, S * len * 1.6, 2600); g.connect(song.echo); } });
+    };
+    const tick = () => { while (next < ctx.currentTime + .15) { play(step, next); next += S; step++; } };
+    const level = () => { if (!on) return null; an.getByteFrequencyData(data); return [data[1], data[3], data[6], data[10]]; };
+    const start = () => {
+      if (!ctx) init(); ctx.resume(); on = true;
+      if (!timer) { next = ctx.currentTime + .08; timer = setInterval(tick, 25); }
+      master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setValueAtTime(master.gain.value, ctx.currentTime); master.gain.linearRampToValueAtTime(.8, ctx.currentTime + .6);
+    };
+    const stop = () => {
+      if (!ctx) return; on = false;
+      master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setValueAtTime(master.gain.value, ctx.currentTime); master.gain.linearRampToValueAtTime(0, ctx.currentTime + .5);
+      setTimeout(() => { if (!on) { clearInterval(timer); timer = null; ctx.suspend(); } }, 600);
+    };
+    return { start, stop, level, get on() { return on; } };
+  })();
+  const snd = $('#snd'), playIc = '<path d="M2 1l7 4-7 4z"/>', pauseIc = '<path d="M2 1h2v8H2zM6 1h2v8H6z"/>';
+  const setSound = v => {
+    if (v) song.start(); else song.stop();
+    snd.setAttribute('aria-pressed', v); $('#sndTx').textContent = v ? 'Jeda lagu' : 'Putar lagu'; $('#sndIc').innerHTML = v ? pauseIc : playIc;
+    guide.classList.toggle('live', v);
+    if (v && window.gsap && !reduce) gsap.fromTo(guide, { scale: 1 }, { scale: 1.06, duration: .14, yoyo: true, repeat: 1, transformOrigin: '50% 0%' });
+  };
+  snd.addEventListener('click', () => setSound(!song.on));
+  guide.addEventListener('click', e => { if (state === 'fin' || e.target.closest('a,button')) return; setSound(!song.on); });
+  const bars = $$('.eq i', guide);
+  const meter = () => { const l = song.level(); if (l) $$('.st.on .eq i', guide).forEach((b, i) => b.style.height = (3 + l[i] / 255 * 12).toFixed(1) + 'px'); requestAnimationFrame(meter); };
+  requestAnimationFrame(meter);
 
   addEventListener('resize', () => { if (state) { const [w, h, r] = SIZE[state](); gsap.set(guide, { width: w, height: h, borderRadius: `0 0 ${r}px ${r}px` }); } });
 })();
