@@ -84,5 +84,6 @@ if [[ "$1" == "dmg" ]]; then
   cp -R "$APP" "$STAGE/"
   ln -s /Applications "$STAGE/Applications"
   hdiutil create -volname "Lumen" -srcfolder "$STAGE" -ov -format UDZO -fs HFS+ build/Lumen.dmg >/dev/null
+  rm -rf "$STAGE"  # jangan tinggalkan salinan app yang bisa ikut terbuka
   echo "✓ build/Lumen.dmg ($(du -h build/Lumen.dmg | cut -f1))"
 fi
