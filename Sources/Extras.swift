@@ -19,6 +19,7 @@ final class ExtrasHub: ObservableObject {
     let controls = SystemControls()
     let downloads = DownloadMonitor()
     let apps = AppShortcuts()
+    let tasks = TasksModel()
     private var bag: [AnyCancellable] = []
 
     init() {

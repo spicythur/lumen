@@ -631,40 +631,84 @@ enum Zipper {
 
 // MARK: - Mode mini (ringkas, cuma lagu)
 
-struct MiniView: View {
+/// Kartu musik ringkas (fokus lagu & mode mini): sampul kecil, judul, progres satu baris,
+/// kontrol di tengah, dan tombol output suara.
+struct FocusCard: View {
+    @ObservedObject var vm: NotchViewModel
     @ObservedObject var media: MediaController
     @ObservedObject var lyrics: LyricsModel
 
     var body: some View {
         if media.hasTrack {
-            HStack(spacing: 12) {
-                ArtworkView(image: media.artwork, radius: 10).frame(width: 64, height: 64)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(media.title).font(.lumen(size: 13, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
-                    if lyrics.state == .synced {
-                        LyricLineView(media: media, lyrics: lyrics, size: 11)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    } else {
-                        Text(media.artist).font(.lumen(size: 11)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    art.frame(width: 46, height: 46)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(media.title).font(.lumen(size: 13, weight: .semibold))
+                            .foregroundStyle(NotchTheme.current == .retro ? NotchTheme.cream : .white).lineLimit(1)
+                        if lyrics.state == .synced {
+                            LyricLineView(media: media, lyrics: lyrics, size: 11)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .frame(height: 15)
+                                .clipped()
+                        } else {
+                            Text(media.artist).font(.lumen(size: 11)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+                        }
                     }
-                    Spacer(minLength: 4)
-                    ProgressRow(media: media)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: 46)
+                    EqualizerView(active: media.isPlaying)
                 }
-                HStack(spacing: 0) {
-                    ControlButton(icon: "backward.fill", size: 12) { media.previous() }
-                    ControlButton(icon: media.isPlaying ? "pause.fill" : "play.fill", size: 17) { media.playPause() }
-                    ControlButton(icon: "forward.fill", size: 12) { media.next() }
+                ProgressRow(media: media, inline: true).padding(.top, 9)
+                ZStack {
+                    HStack(spacing: 8) {
+                        ControlButton(icon: "backward.fill", size: 13) { media.previous() }
+                        ControlButton(icon: media.isPlaying ? "pause.fill" : "play.fill", size: 19) { media.playPause() }
+                        ControlButton(icon: "forward.fill", size: 13) { media.next() }
+                    }
+                    HStack {
+                        Spacer(minLength: 0)
+                        OutputButton()
+                    }
                 }
+                .padding(.top, 2)
             }
-            .frame(height: 64)
         } else {
             HStack(spacing: 10) {
-                Icon( "music.note").font(.lumen(size: 16)).foregroundStyle(.white.opacity(0.35))
-                Text("Lagi sepi nih. Puter lagu di Spotify atau Music.")
+                Icon("music.note").font(.lumen(size: 16)).foregroundStyle(.white.opacity(0.35))
+                Text("Lagi sepi nih. Putar lagu di Spotify atau Music.")
                     .font(.lumen(size: 12)).foregroundStyle(.white.opacity(0.5))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    @ViewBuilder private var art: some View {
+        switch NotchTheme.current {
+        case .retro: VinylView(media: media, label: true)
+                .contentShape(Circle()).onTapGesture { media.playPause() }
+        default: ArtworkView(image: media.artwork, radius: 9)
+        }
+    }
+}
+
+/// Tombol output suara: ikonnya ikut perangkat aktif, klik untuk pindah.
+struct OutputButton: View {
+    @State private var icon = AudioOutput.current?.icon ?? "speaker.wave.2"
+    @State private var name = AudioOutput.current?.name ?? ""
+
+    var body: some View {
+        ControlButton(icon: icon, size: 12) {
+            AudioOutput.showMenu { refresh() }
+        }
+        .opacity(0.75)
+        .help(name.isEmpty ? "Output suara" : "Output: \(name)")
+        .onAppear(perform: refresh)
+    }
+
+    private func refresh() {
+        icon = AudioOutput.current?.icon ?? "speaker.wave.2"
+        name = AudioOutput.current?.name ?? ""
     }
 }
 

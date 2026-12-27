@@ -20,7 +20,7 @@ enum Activity: Equatable {
 struct HUDState: Equatable { var kind: HUDKind; var value: Float }
 
 final class NotchViewModel: ObservableObject {
-    enum Tab: CaseIterable { case home, shelf, apps, timer, clip, control }
+    enum Tab: CaseIterable { case home, shelf, tasks, apps, timer, clip, control }
 
     @Published var expanded = false
     @Published var tab: Tab = .home
@@ -74,11 +74,31 @@ final class NotchViewModel: ObservableObject {
         didSet { UserDefaults.standard.set(accentChoice.rawValue, forKey: "accent") }
     }
     @Published var accentCustomHex = UserDefaults.standard.string(forKey: "accentCustom") ?? "8FC2FF"
+    /// Hex warna sampul saat ini; dipakai aksen "Ikuti sampul lagu".
+    @Published var coverHex = ""
+    func updateCoverAccent(_ img: NSImage?) {
+        guard let img, let c = AccentChoice.vibrant(from: img) else { return }
+        let hex = AccentChoice.hex(c)
+        guard hex != coverHex else { return }
+        AccentChoice.coverColor = c
+        withAnimation(.easeInOut(duration: 0.4)) { coverHex = hex }
+    }
     @Published var miniMode = setting("miniMode", default: false) {
         didSet { UserDefaults.standard.set(miniMode, forKey: "miniMode") }
     }
     /// Mode mini, kecuali lagi nerima file (biar shelf tetep kepake).
     var isMini: Bool { miniMode && !dropTargeted }
+    /// Fokus lagu: kalau ada lagu, notch cuma membuka kartu musik ringkas dulu.
+    @Published var focusMusic = setting("focusMusic") {
+        didSet { UserDefaults.standard.set(focusMusic, forKey: "focusMusic") }
+    }
+    /// Pengguna minta dasbor lengkap dari kartu musik (reset tiap notch menutup).
+    @Published var showFull = false
+    /// Sedang mengetik di notch (tambah tugas): jangan menutup saat kursor keluar.
+    @Published var typing = false
+    var isFocus: Bool { focusMusic && media.hasTrack && !showFull && !dropTargeted && !miniMode }
+    /// Tampilan ringkas: mode mini atau fokus lagu.
+    var isCompact: Bool { isMini || isFocus }
     @Published var clipHistory = setting("clipboard") {
         didSet { UserDefaults.standard.set(clipHistory, forKey: "clipboard") }
     }
@@ -118,7 +138,7 @@ final class NotchViewModel: ObservableObject {
     static let fullWidth: CGFloat = 680
     static let fullBody: CGFloat = 150
     var expandedSize: CGSize {
-        isMini ? CGSize(width: 460, height: notchSize.height + 112)
+        isCompact ? CGSize(width: 380, height: notchSize.height + 122)
                : CGSize(width: Self.fullWidth, height: notchSize.height + Self.fullBody)
     }
 
@@ -150,7 +170,8 @@ final class NotchViewModel: ObservableObject {
     func collapse() {
         guard expanded else { return }
         camera.stop()
-        withAnimation(Motion.close) { expanded = false }
+        typing = false
+        withAnimation(Motion.close) { expanded = false; showFull = false }
     }
 
     private func flash(_ key: String, for seconds: Double, set: () -> Void, clear: @escaping () -> Void) {

@@ -53,6 +53,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let nc = NotificationCenter.default
         nc.addObserver(self, selector: #selector(layout),
                        name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        // Klik di luar notch saat mengetik: berhenti mode mengetik supaya notch bisa menutup lagi.
+        nc.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
+            self?.vm.typing = false
+        }
         nc.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { [weak self] _ in
             self?.menuOpen = true
         }
@@ -132,7 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             enterDate = nil
             vm.setHovering(false)
-            guard vm.expanded, !pinned, !vm.dropTargeted, !menuOpen else { return }
+            guard vm.expanded, !pinned, !vm.dropTargeted, !menuOpen, !vm.typing else { return }
             if let d = leaveDate {
                 if Date().timeIntervalSince(d) > 0.35 { vm.collapse(); leaveDate = nil }
             } else {

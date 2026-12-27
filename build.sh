@@ -6,7 +6,7 @@
 set -e
 cd "$(dirname "$0")"
 
-VERSION="1.0.2"
+VERSION="1.1.0"
 APP=build/Lumen.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" build/obj
@@ -55,6 +55,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <string>Lumen menampilkan acara kalender hari ini di notch.</string>
   <key>NSCalendarsUsageDescription</key>
   <string>Lumen menampilkan acara kalender hari ini di notch.</string>
+  <key>NSRemindersFullAccessUsageDescription</key>
+  <string>Lumen menampilkan tugas hari ini dari app Pengingat dan bisa mencentangnya langsung dari notch.</string>
+  <key>NSRemindersUsageDescription</key>
+  <string>Lumen menampilkan tugas hari ini dari app Pengingat dan bisa mencentangnya langsung dari notch.</string>
   <key>NSLocationUsageDescription</key>
   <string>Lumen memakai perkiraan lokasi (sekitar 1 km) untuk menampilkan cuaca.</string>
   <key>NSLocationWhenInUseUsageDescription</key>

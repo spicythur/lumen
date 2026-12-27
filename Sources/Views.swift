@@ -7,14 +7,40 @@ import UniformTypeIdentifiers
 enum AccentChoice: String, CaseIterable {
     // Semua nada kalem (pastel terang) biar kebaca di atas hitam tanpa nyolok.
     case biru, langit, tosca, mint, hijau, lime, kuning, oranye, koral, merah, pink, magenta, ungu, lavender, putih
-    case sistem, custom
+    case sistem, custom, sampul
 
-    static var presets: [AccentChoice] { allCases.filter { $0 != .sistem && $0 != .custom } }
+    static var presets: [AccentChoice] { allCases.filter { $0 != .sistem && $0 != .custom && $0 != .sampul } }
+    /// Warna dari sampul lagu yang sedang diputar (diperbarui tiap ganti lagu).
+    static var coverColor = NSColor(srgbRed: 0.56, green: 0.76, blue: 1.0, alpha: 1)
+
+    /// Ambil warna paling "hidup" dari sampul, lalu jadikan pastel terang supaya tetap kalem di atas hitam.
+    static func vibrant(from img: NSImage) -> NSColor? {
+        guard let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        let n = 12
+        guard let ctx = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let _ = Optional(ctx.draw(cg, in: CGRect(x: 0, y: 0, width: n, height: n))),
+              let d = ctx.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        var best: (score: CGFloat, h: CGFloat, s: CGFloat)? = nil
+        for i in 0..<(n * n) {
+            let c = NSColor(srgbRed: CGFloat(d[i * 4]) / 255, green: CGFloat(d[i * 4 + 1]) / 255,
+                            blue: CGFloat(d[i * 4 + 2]) / 255, alpha: 1)
+            var h: CGFloat = 0, sat: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            c.getHue(&h, saturation: &sat, brightness: &b, alpha: &a)
+            let score = sat * (0.4 + b) // warna jenuh & tidak terlalu gelap
+            if best == nil || score > best!.score { best = (score, h, sat) }
+        }
+        guard let b = best else { return nil }
+        if b.s < 0.12 { return NSColor(white: 0.92, alpha: 1) } // sampul hitam-putih → aksen putih
+        return NSColor(hue: b.h, saturation: min(max(b.s, 0.4), 0.62), brightness: 1.0, alpha: 1)
+    }
 
     var label: String {
         switch self {
         case .sistem: return "Ikuti sistem"
         case .custom: return "Warna pilihanku"
+        case .sampul: return "Ikuti sampul lagu"
         default: return rawValue.capitalized
         }
     }
@@ -39,6 +65,7 @@ enum AccentChoice: String, CaseIterable {
         case .putih: return NSColor(white: 0.92, alpha: 1)
         case .sistem: return NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
         case .custom: return AccentChoice.customColor
+        case .sampul: return AccentChoice.coverColor
         }
     }
 
@@ -113,6 +140,19 @@ struct BehindWindowBlur: NSViewRepresentable {
     func updateNSView(_ v: NSVisualEffectView, context: Context) {}
 }
 
+/// Liquid Glass asli (macOS 26+): membiaskan apa pun di belakang notch.
+@available(macOS 26.0, *)
+struct LiquidGlass: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSGlassEffectView {
+        let v = NSGlassEffectView()
+        v.style = .regular
+        v.tintColor = NSColor.black.withAlphaComponent(0.35)
+        v.appearance = NSAppearance(named: .darkAqua)
+        return v
+    }
+    func updateNSView(_ v: NSGlassEffectView, context: Context) {}
+}
+
 /// Latar notch. Bagian atas selalu hitam pekat biar nyatu sama notch fisik;
 /// tema kaca cuma berlaku di panel yang melebar.
 struct NotchBackground: View {
@@ -124,8 +164,13 @@ struct NotchBackground: View {
     var body: some View {
         ZStack {
             if theme == .kaca && expanded {
-                BehindWindowBlur()
-                    .overlay(Color.black.opacity(0.38))      // jaga kontras teks putih di wallpaper terang
+                Group {
+                    if #available(macOS 26.0, *) {
+                        LiquidGlass().overlay(Color.black.opacity(0.18))
+                    } else {
+                        BehindWindowBlur().overlay(Color.black.opacity(0.38)) // jaga kontras teks putih
+                    }
+                }
                     .overlay(alignment: .top) {
                         LinearGradient(colors: [.black, .black.opacity(0)],
                                        startPoint: .top, endPoint: .bottom)
@@ -379,8 +424,11 @@ struct NotchView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .preferredColorScheme(.dark)
+        .focusEffectDisabled() // tanpa kotak fokus keyboard di tombol notch
         .tint(accent)
-        .id("\(vm.accentChoice.rawValue)-\(vm.accentCustomHex)-\(vm.theme.rawValue)") // ganti aksen → gambar ulang semua
+        .id("\(vm.accentChoice.rawValue)-\(vm.accentCustomHex)-\(vm.theme.rawValue)-\(vm.accentChoice == .sampul ? vm.coverHex : "")") // ganti aksen → gambar ulang semua
+        .onAppear { vm.updateCoverAccent(media.artwork) }
+        .onChange(of: media.artwork) { _, img in vm.updateCoverAccent(img) }
     }
 }
 
@@ -607,14 +655,17 @@ struct ExpandedView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 2) {
-                if vm.isMini {
-                    Text("Lumen mini")
-                        .font(.lumen(size: 11, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.35))
+                if vm.isCompact {
+                    // Ringkas: baterai di kiri, tombol dasbor & pengaturan di kanan, tanpa tab.
+                    if let level = battery.level {
+                        BatteryView(level: level, charging: battery.charging)
+                    }
                 } else {
                 TabButton(icon: "house.fill", title: "Home", active: vm.tab == .home, ns: tabNS) { select(.home) }
                 TabButton(icon: "tray.fill", title: "Shelf", active: vm.tab == .shelf,
                           badge: vm.files.count, ns: tabNS) { select(.shelf) }
+                TabButton(icon: "checklist", title: "Tugas", active: vm.tab == .tasks,
+                          badge: x.tasks.today.count, ns: tabNS) { select(.tasks) }
                 TabButton(icon: "square.grid.2x2.fill", title: "Apps", active: vm.tab == .apps, ns: tabNS) { select(.apps) }
                 TabButton(icon: "timer", title: "Timer", active: vm.tab == .timer,
                           badge: x.timer.running ? 1 : 0, ns: tabNS) { select(.timer) }
@@ -622,10 +673,21 @@ struct ExpandedView: View {
                 TabButton(icon: "slider.horizontal.3", title: "Kontrol", active: vm.tab == .control, ns: tabNS) { select(.control) }
                 }
                 Spacer()
-                if let level = battery.level {
+                if !vm.isCompact, let level = battery.level {
                     BatteryView(level: level, charging: battery.charging)
                 }
-                Button { SettingsMenu.show(vm: vm) } label: {
+                if vm.isFocus {
+                    Button { withAnimation(Motion.open) { vm.showFull = true } } label: {
+                        Icon("square.grid.2x2")
+                            .font(.lumen(size: 11, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.5))
+                            .frame(width: 26, height: 22)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressStyle())
+                    .help("Buka semua fitur")
+                }
+                Button { SettingsWindow.show(vm: vm) } label: {
                     Icon( "ellipsis")
                         .font(.lumen(size: 12, weight: .bold))
                         .foregroundStyle(.white.opacity(0.5))
@@ -638,8 +700,8 @@ struct ExpandedView: View {
             .modifier(StaggerIn(delay: 0.04))
 
             ZStack(alignment: .leading) {
-                if vm.isMini {
-                    MiniView(media: media, lyrics: x.lyrics).transition(.blurFade)
+                if vm.isCompact {
+                    FocusCard(vm: vm, media: media, lyrics: x.lyrics).transition(.blurFade)
                 } else {
                 switch vm.tab {
                 case .home:
@@ -649,6 +711,8 @@ struct ExpandedView: View {
                 case .shelf:
                     ShelfView(vm: vm)
                         .transition(.blurFade)
+                case .tasks:
+                    TasksTab(tasks: x.tasks, vm: vm).transition(.blurFade)
                 case .apps:
                     AppsTab(apps: x.apps).transition(.blurFade)
                 case .timer:
@@ -1108,6 +1172,8 @@ struct NowPlayingView: View {
 
 struct ProgressRow: View {
     @ObservedObject var media: MediaController
+    /// Waktu di kiri & kanan bar dalam satu baris (kartu ringkas).
+    var inline = false
 
     private func fmt(_ s: Double) -> String {
         let t = max(0, Int(s.rounded()))
@@ -1122,39 +1188,47 @@ struct ProgressRow: View {
             let live = media.duration > 0 ? min(1, media.currentPosition(at: ctx.date) / media.duration) : 0
             let frac = scrub ?? live
             let pos = frac * media.duration
-            VStack(spacing: 4) {
-                GeometryReader { g in
-                    ZStack(alignment: .leading) {
-                        if NotchTheme.isBitmap {
-                            Rectangle().fill(.white.opacity(0.12))
-                            Rectangle().fill(accent).frame(width: (g.size.width * frac / 4).rounded(.down) * 4)
-                        } else {
-                            Capsule().fill(.white.opacity(0.12))
-                            Capsule().fill(.white.opacity(0.85)).frame(width: g.size.width * frac)
-                        }
+            let bar = GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    if NotchTheme.isBitmap {
+                        Rectangle().fill(.white.opacity(0.12))
+                        Rectangle().fill(accent).frame(width: (g.size.width * frac / 4).rounded(.down) * 4)
+                    } else {
+                        Capsule().fill(.white.opacity(0.12))
+                        Capsule().fill(.white.opacity(0.85)).frame(width: g.size.width * frac)
                     }
-                    .frame(height: hover || scrub != nil ? 6 : 4)
-                    .frame(maxHeight: .infinity)
-                    .contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance: 0)
-                        .onChanged { v in scrub = max(0, min(1, v.location.x / g.size.width)) }
-                        .onEnded { v in
-                            let f = max(0, min(1, v.location.x / g.size.width))
-                            media.seek(to: f * media.duration)
-                            scrub = nil
-                        })
-                    .onHover { hover = $0 }
-                    .animation(.easeOut(duration: 0.12), value: hover)
                 }
-                .frame(height: 10)
-                HStack {
-                    Text(fmt(pos))
-                    Spacer()
-                    Text("-" + fmt(media.duration - pos))
-                }
-                .font(.lumen(size: 10, weight: .medium).monospacedDigit())
-                .foregroundStyle(.white.opacity(0.38))
+                .frame(height: hover || scrub != nil ? 6 : 4)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0)
+                    .onChanged { v in scrub = max(0, min(1, v.location.x / g.size.width)) }
+                    .onEnded { v in
+                        let f = max(0, min(1, v.location.x / g.size.width))
+                        media.seek(to: f * media.duration)
+                        scrub = nil
+                    })
+                .onHover { hover = $0 }
+                .animation(.easeOut(duration: 0.12), value: hover)
             }
+            .frame(height: 10)
+            let left = Text(fmt(pos)), right = Text("-" + fmt(media.duration - pos))
+            Group {
+                if inline {
+                    HStack(spacing: 8) {
+                        left.frame(minWidth: 30, alignment: .leading)
+                        bar
+                        right.frame(minWidth: 34, alignment: .trailing)
+                    }
+                } else {
+                    VStack(spacing: 4) {
+                        bar
+                        HStack { left; Spacer(); right }
+                    }
+                }
+            }
+            .font(.lumen(size: 10, weight: .medium).monospacedDigit())
+            .foregroundStyle(.white.opacity(0.38))
         }
     }
 }
@@ -1177,6 +1251,7 @@ struct ControlButton: View {
                 .animation(Motion.fast, value: hover)
         }
         .buttonStyle(PressStyle())
+        .focusable(false)
         .onHover { hover = $0 }
     }
 }
@@ -1389,93 +1464,3 @@ final class MenuAction: NSObject {
     @objc func run() { fn() }
 }
 
-/// Pemilih warna bawaan macOS buat warna aksen custom.
-final class ColorPicker: NSObject {
-    static let shared = ColorPicker()
-    private weak var vm: NotchViewModel?
-
-    static func open(vm: NotchViewModel) {
-        shared.vm = vm
-        NSApp.activate(ignoringOtherApps: true)
-        let p = NSColorPanel.shared
-        p.showsAlpha = false
-        p.color = AccentChoice.customColor
-        p.setTarget(shared)
-        p.setAction(#selector(changed(_:)))
-        p.level = .floating
-        p.makeKeyAndOrderFront(nil)
-        vm.accentChoice = .custom
-    }
-
-    @objc func changed(_ panel: NSColorPanel) {
-        let hex = AccentChoice.hex(panel.color)
-        UserDefaults.standard.set(hex, forKey: "accentCustom")
-        vm?.accentChoice = .custom
-        vm?.accentCustomHex = hex
-    }
-}
-
-enum SettingsMenu {
-    /// Kasih bulatan warna kecil di samping nama warna.
-    private static func swatch(_ it: NSMenuItem, _ color: NSColor) -> NSMenuItem {
-        let size = NSSize(width: 12, height: 12)
-        it.image = NSImage(size: size, flipped: false) { r in
-            color.setFill()
-            NSBezierPath(ovalIn: r.insetBy(dx: 0.5, dy: 0.5)).fill()
-            return true
-        }
-        return it
-    }
-
-    private static func item(_ title: String, on: Bool = false, _ fn: @escaping () -> Void) -> NSMenuItem {
-        let a = MenuAction(fn)
-        let it = NSMenuItem(title: title, action: #selector(MenuAction.run), keyEquivalent: "")
-        it.target = a
-        it.representedObject = a // biar target-nya gak kebuang
-        it.state = on ? .on : .off
-        return it
-    }
-
-    private static func sub(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
-        let it = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        let m = NSMenu(title: title)
-        items.forEach(m.addItem)
-        it.submenu = m
-        return it
-    }
-
-    static func show(vm: NotchViewModel) {
-        let m = NSMenu()
-        m.autoenablesItems = false
-        m.addItem(item("Mode mini", on: vm.miniMode) { withAnimation(Motion.open) { vm.miniMode.toggle() } })
-        m.addItem(sub("Tema", NotchTheme.allCases.map { t in
-            item(t.label, on: vm.theme == t) { withAnimation(Motion.swap) { vm.theme = t } }
-        }))
-        var colors = AccentChoice.presets.map { a in
-            swatch(item(a.label, on: vm.accentChoice == a) { vm.accentChoice = a }, a.nsColor)
-        }
-        colors.append(.separator())
-        colors.append(swatch(item(AccentChoice.sistem.label, on: vm.accentChoice == .sistem) { vm.accentChoice = .sistem },
-                             AccentChoice.sistem.nsColor))
-        colors.append(swatch(item("Pilih warna sendiri…", on: vm.accentChoice == .custom) { ColorPicker.open(vm: vm) },
-                             AccentChoice.customColor))
-        let fixed = vm.theme == .retro || vm.theme == .bitmap
-        let accentMenu = sub(fixed ? "Warna aksen (diatur tema \(vm.theme == .retro ? "Retro" : "Bitmap"))" : "Warna aksen", colors)
-        accentMenu.isEnabled = !fixed
-        m.addItem(accentMenu)
-        m.addItem(.separator())
-        m.addItem(item("HUD volume & kecerahan", on: vm.showHUD) { vm.showHUD.toggle() })
-        m.addItem(item("Intip lagu baru", on: vm.peekTracks) { vm.peekTracks.toggle() })
-        m.addItem(item("Animasi ngecas", on: vm.showCharging) { vm.showCharging.toggle() })
-        m.addItem(item("Lirik di bawah notch", on: vm.lyricsUnderNotch) { vm.lyricsUnderNotch.toggle() })
-        m.addItem(item("Notif Bluetooth", on: vm.btNotify) { vm.btNotify.toggle() })
-        m.addItem(item("Pantau download", on: vm.watchDownloads) { vm.watchDownloads.toggle() })
-        m.addItem(item("Riwayat clipboard", on: vm.clipHistory) { vm.clipHistory.toggle() })
-        m.addItem(.separator())
-        m.addItem(item("Buka saat login", on: vm.launchAtLogin) { vm.toggleLaunchAtLogin() })
-        m.addItem(.separator())
-        m.addItem(item("Keluar Lumen") { NSApp.terminate(nil) })
-        m.appearance = NSAppearance(named: .darkAqua)
-        m.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
-    }
-}
